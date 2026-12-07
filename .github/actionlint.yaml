@@ -1,0 +1,3 @@
+self-hosted-runner:
+  # The upstream maintenance workflow only runs in dyad-sh/dyad.
+  labels: [ci1, ci2, ci3, ci4]

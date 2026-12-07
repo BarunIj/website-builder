@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "experimentalSortPackageJson": false,
+  "ignorePatterns": [
+    "vendor/**",
+    "**/LICENSE*",
+    "**/NOTICE*",
+    "build",
+    "coverage",
+    "drizzle/",
+    "**/pnpm-lock.yaml",
+    "**/snapshots/**",
+    "e2e-tests/fixtures/**",
+    ".claude/skills/fix-issue/scripts/goldens/**",
+    "src/prompts/guides/**"
+  ]
+}

@@ -1,0 +1,50 @@
+name: Standalone verification
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NODE_OPTIONS: "--max-old-space-size=6144"
+
+concurrency:
+  group: standalone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    if: github.repository == 'BarunIj/website-builder'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source and LFS objects
+        uses: actions/checkout@v5
+        with:
+          lfs: true
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: v24.13.1
+          cache: npm
+      - run: npm install -g npm@11.8.0
+      - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+        with:
+          version: 10.33.2
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Install test fixture dependencies
+        run: npm ci --prefix testing/fake-llm-server --no-audit --no-fund
+      - name: Verify LFS objects, local templates, and SDK
+        run: |
+          git lfs fsck
+          node scripts/verify-standalone.mjs
+      - name: Type-check
+        run: npm run ts
+      - name: Run core unit tests
+        run: npm test -- --project unit --reporter=dot --silent=passed-only
