@@ -407,6 +407,20 @@
       "when": 1796303808525,
       "tag": "0057_chat_worktree_isolation",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "6",
+      "when": 1797622800000,
+      "tag": "0058_prod_batch1_f01_f05",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "6",
+      "when": 1797626400000,
+      "tag": "0059_prod_batch2_f06_f10",
+      "breakpoints": true
     }
   ]
 }
