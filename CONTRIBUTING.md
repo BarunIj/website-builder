@@ -109,3 +109,11 @@ You can also do local code reviews with the following tools:
 
 - Codex CLI - `codex` -> `/review`
 - Claude Code CLI - `claude` -> `/review`
+
+## Verification Gate & PR Evidence
+
+All pull requests are validated by `.github/workflows/website-builder-verification-gate.yml` and `scripts/ci/verify-pr-evidence.mjs`.
+
+1. Complete every checkbox in `.github/pull_request_template.md` and include explicit **Negative-Case Proof**.
+2. Reference master roadmap trackers using `Part of #2 (<FEATURE_IDs>)` or `Part of #3 (<FEATURE_IDs>)` — never `Closes`/`Fixes`/`Resolves`.
+3. Ensure zero skipped tests, zero lint warnings, zero typecheck errors, and 100% passing JSON test reports before opening a PR.

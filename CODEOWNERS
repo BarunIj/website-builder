@@ -1,0 +1,8 @@
+# Default owners for engineering standards, CI gates, auth, and database migrations
+/.github/workflows/website-builder-verification-gate.yml @BarunIj
+/scripts/ci/ @BarunIj
+/ci/ @BarunIj
+/docs/engineering/ @BarunIj
+/src/server/auth/ @BarunIj
+/src/db/schema.ts @BarunIj
+/drizzle/ @BarunIj

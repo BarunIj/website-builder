@@ -209,3 +209,13 @@ Add `#skip-bugbot` to the PR description for trivial PRs that won't affect end-u
 - Linting or test setup changes
 - Documentation-only changes
 - CI/build configuration updates
+
+## Production Engineering Standards & Verification Gate
+
+All production feature batches (`R36-F01`–`R36-F80`) MUST adhere to the 4-layer production standard defined in `docs/engineering/verification.md`, `docs/engineering/controls.md`, and `docs/engineering/incidents.md`:
+
+- **No In-Memory Route Adapters**: Production routes must persist through Drizzle ORM / `better-sqlite3` repositories backed by `drizzle/` SQL migrations (`CREATE TABLE IF NOT EXISTS`).
+- **Fail-Closed Auth Only**: Use `src/server/auth/prod_auth_guard.ts` with real DB API-key lookup or HMAC-SHA256 Bearer tokens validated against `WEBSITE_BUILDER_AUTH_SECRET`. Never trust raw `x-tenant-id`, `x-actor-id`, `x-actor-roles`, or `x-actor-permissions` headers.
+- **Real Cryptography Only**: Use Node `crypto` (`SHA-256`, `HMAC-SHA256`, `AES-256-GCM`, `timingSafeEqual`). Never use `FNV-1a` or `MD5` for security or audit checksums.
+- **Tracker Hygiene**: Reference master tracking issues with `Part of #2 (...)` or `Part of #3 (...)`; never use `Closes #2` or `Fixes #3`.
+- **CI Gate**: Every batch must pass `oxfmt --check`, `oxlint --deny-warnings`, `npm run ts:main`, 100% passing Vitest JSON reports (0 failed, 0 skipped), and `node scripts/ci/verify-pr-evidence.mjs`.
