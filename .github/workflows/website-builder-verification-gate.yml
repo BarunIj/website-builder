@@ -99,7 +99,7 @@ jobs:
         run: |
           mkdir -p "$F15_REPORT_DIR"
           npx --no-install vitest run --config vitest.f15.config.ts --project production --coverage --coverage.reportsDirectory="$F15_REPORT_DIR" --reporter=json --outputFile="$F15_REPORT_DIR/production.json"
-          npx --no-install vitest run src/server/ src/pages/prod-control-plane.test.tsx src/ipc/utils/renderer_security.test.ts --reporter=json --outputFile="$F15_REPORT_DIR/foundation.json"
+          npx --no-install vitest run src/server/ src/pages/prod-control-plane.test.tsx src/ipc/utils/renderer_security.test.ts src/ipc/handlers/cloudflare_handlers.test.ts src/ipc/utils/mcp_oauth_flow.test.ts --reporter=json --outputFile="$F15_REPORT_DIR/foundation.json"
           node scripts/ci/verify-pr-evidence.mjs --test-report "$F15_REPORT_DIR/production.json" --test-report "$F15_REPORT_DIR/foundation.json"
 
       - name: Install verified k6 runtime and Chromium
