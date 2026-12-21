@@ -187,6 +187,8 @@ if (isWindowsSigningEnabled && !process.env.AZURE_CODE_SIGNING_DLIB) {
 
 const config: ForgeConfig = {
   packagerConfig: {
+    // Verify the cached runtime against the Electron package pinned by the lockfile.
+    download: { checksums: require("electron/checksums.json") },
     name: APP_PACKAGE_NAME,
     executableName: APP_PACKAGE_NAME,
     extendInfo: { CFBundleDisplayName: APP_DISPLAY_NAME },

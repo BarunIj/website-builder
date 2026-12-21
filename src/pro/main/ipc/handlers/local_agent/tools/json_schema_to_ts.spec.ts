@@ -762,6 +762,7 @@ describe("jsonSchemaToTs", () => {
         type: "object",
         properties: { animal: { enum: ["dog", "cat"] } },
         if: { properties: { animal: { const: "dog" } } },
+        // oxlint-disable-next-line unicorn/no-thenable -- JSON Schema condition, never callable
         then: {
           properties: { dogBreed: { type: "string" } },
           required: ["dogBreed"],
@@ -790,6 +791,7 @@ describe("jsonSchemaToTs", () => {
         type: "object",
         properties: { x: { type: "string" } },
         if: { properties: { x: { const: "a" } } },
+        // oxlint-disable-next-line unicorn/no-thenable -- JSON Schema condition, never callable
         then: {
           properties: { y: { type: "number" } },
           required: ["y"],

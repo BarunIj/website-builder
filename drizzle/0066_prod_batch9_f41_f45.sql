@@ -13,8 +13,9 @@ CREATE TABLE IF NOT EXISTS website_builder_local_workspace_engine_f41 (
   updated_at INTEGER NOT NULL,
   UNIQUE (tenant_id, idempotency_key)
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f41_tenant_updated ON website_builder_local_workspace_engine_f41 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_hybrid_sandbox_runner_f42 (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -28,8 +29,9 @@ CREATE TABLE IF NOT EXISTS website_builder_hybrid_sandbox_runner_f42 (
   updated_at INTEGER NOT NULL,
   UNIQUE (tenant_id, idempotency_key)
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f42_tenant_updated ON website_builder_hybrid_sandbox_runner_f42 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_offline_open_weight_appgen_f43 (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -43,8 +45,9 @@ CREATE TABLE IF NOT EXISTS website_builder_offline_open_weight_appgen_f43 (
   updated_at INTEGER NOT NULL,
   UNIQUE (tenant_id, idempotency_key)
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f43_tenant_updated ON website_builder_offline_open_weight_appgen_f43 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_context_budget_cost_predictor_f44 (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -58,8 +61,9 @@ CREATE TABLE IF NOT EXISTS website_builder_context_budget_cost_predictor_f44 (
   updated_at INTEGER NOT NULL,
   UNIQUE (tenant_id, idempotency_key)
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f44_tenant_updated ON website_builder_context_budget_cost_predictor_f44 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_ast_surgical_patcher_f45 (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -73,8 +77,9 @@ CREATE TABLE IF NOT EXISTS website_builder_ast_surgical_patcher_f45 (
   updated_at INTEGER NOT NULL,
   UNIQUE (tenant_id, idempotency_key)
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f45_tenant_updated ON website_builder_ast_surgical_patcher_f45 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f41_workspace_entries (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -85,8 +90,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f41_workspace_entries (
   permission_scope TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f41_ent_tenant_ws ON website_builder_f41_workspace_entries (tenant_id, workspace_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f42_sandbox_runs (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -98,8 +104,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f42_sandbox_runs (
   log_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f42_run_tenant_sb ON website_builder_f42_sandbox_runs (tenant_id, sandbox_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f43_generation_runs (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -112,8 +119,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f43_generation_runs (
   egress_blocked INTEGER NOT NULL DEFAULT 1,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f43_gen_tenant_prof ON website_builder_f43_generation_runs (tenant_id, profile_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f44_cost_estimates (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -127,8 +135,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f44_cost_estimates (
   estimate_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f44_est_tenant_bud ON website_builder_f44_cost_estimates (tenant_id, budget_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f45_patch_operations (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -141,4 +150,5 @@ CREATE TABLE IF NOT EXISTS website_builder_f45_patch_operations (
   diff_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f45_op_tenant_pat ON website_builder_f45_patch_operations (tenant_id, patcher_id, created_at);

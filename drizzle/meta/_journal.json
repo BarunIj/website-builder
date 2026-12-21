@@ -421,6 +421,104 @@
       "when": 1797626400000,
       "tag": "0059_prod_batch2_f06_f10",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "6",
+      "when": 1797630000000,
+      "tag": "0060_prod_batch3_f11_f15",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "6",
+      "when": 1797633600000,
+      "tag": "0061_prod_batch4_f16_f20",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "6",
+      "when": 1797637200000,
+      "tag": "0062_prod_batch5_f21_f25",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "6",
+      "when": 1797640800000,
+      "tag": "0063_prod_batch6_f26_f30",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "6",
+      "when": 1797644400000,
+      "tag": "0064_prod_batch7_f31_f35",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "6",
+      "when": 1797648000000,
+      "tag": "0065_prod_batch8_f36_f40",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "6",
+      "when": 1797651600000,
+      "tag": "0066_prod_batch9_f41_f45",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "6",
+      "when": 1797655200000,
+      "tag": "0067_prod_batch10_f46_f50",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "6",
+      "when": 1797658800000,
+      "tag": "0068_prod_batch11_f51_f55",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "6",
+      "when": 1797662400000,
+      "tag": "0069_prod_batch12_f56_f60",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "6",
+      "when": 1797666000000,
+      "tag": "0070_prod_batch13_f61_f65",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "6",
+      "when": 1797669600000,
+      "tag": "0071_prod_batch14_f66_f70",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "6",
+      "when": 1797673200000,
+      "tag": "0072_prod_batch15_f71_f75",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "6",
+      "when": 1797676800000,
+      "tag": "0073_prod_batch16_f76_f80",
+      "breakpoints": true
     }
   ]
 }
