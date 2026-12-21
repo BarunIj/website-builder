@@ -56,7 +56,8 @@ jobs:
     name: Website Builder Verification Gate
     needs: [policy]
     if: always() && needs.policy.result == 'success'
-    runs-on: ubuntu-latest
+    # The locked Playwright browser supports Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     env:
       VITE_CJS_IGNORE_WARNING: "true"
@@ -97,7 +98,7 @@ jobs:
       - name: Verify feature tests, database migrations, auth and control plane
         run: |
           mkdir -p "$F15_REPORT_DIR"
-          npx --no-install vitest run --project production --reporter=json --outputFile="$F15_REPORT_DIR/production.json"
+          npx --no-install vitest run --config vitest.f15.config.ts --project production --coverage --coverage.reportsDirectory="$F15_REPORT_DIR" --reporter=json --outputFile="$F15_REPORT_DIR/production.json"
           npx --no-install vitest run src/server/ src/pages/prod-control-plane.test.tsx src/ipc/utils/renderer_security.test.ts --reporter=json --outputFile="$F15_REPORT_DIR/foundation.json"
           node scripts/ci/verify-pr-evidence.mjs --test-report "$F15_REPORT_DIR/production.json" --test-report "$F15_REPORT_DIR/foundation.json"
 

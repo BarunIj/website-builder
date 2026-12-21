@@ -11,6 +11,7 @@ export type SchemaDriftKind =
   | "removed_endpoint"
   | "removed_field"
   | "type_change"
+  | "new_required_body"
   | "new_required_field"
   | "added_endpoint"
   | "added_optional_field";
@@ -67,6 +68,13 @@ export function detectSchemaDrift(
       continue;
     }
 
+    if (candidate.bodyRequired && !baseline.bodyRequired) {
+      breakingChanges.push({
+        kind: "new_required_body",
+        endpoint: key,
+        message: `Request body became mandatory on ${key}.`,
+      });
+    }
     const baselineRequired = new Set(baseline.requiredFields);
     const candidateRequired = new Set(candidate.requiredFields);
     const baselineFields = new Set([

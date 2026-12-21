@@ -55,10 +55,43 @@ describe("flat JSON HTTP request contracts", () => {
     ).toBe(true);
     expect(detectSchemaDrift(pair.baselineContract, []).compatible).toBe(false);
   });
+  it("detects a mandatory OpenAPI body even with unchanged fields", () => {
+    const candidate = api(schema);
+    Object.assign(candidate.paths["/builds"].post.requestBody, {
+      required: true,
+    });
+    const pair = SchemaDriftCheckSchema.parse({
+      baselineContract: api(schema),
+      candidateContract: candidate,
+    });
+    expect(
+      detectSchemaDrift(
+        pair.baselineContract,
+        pair.candidateContract,
+      ).breakingChanges.map((change) => change.kind),
+    ).toEqual(["new_required_body"]);
+    expect(
+      detectSchemaDrift(pair.candidateContract, pair.baselineContract)
+        .compatible,
+    ).toBe(true);
+  });
   it("rejects unsupported matching, references, nested values and empty baselines", () => {
     for (const baselineContract of [
       [],
       api({ $ref: "#/unknown" }),
+      api({
+        ...schema,
+        properties: {
+          project: { type: "string" },
+          " project": { type: "number" },
+        },
+      }),
+      {
+        ...pact({}),
+        interactions: [
+          { request: { method: "GET", path: "/projects", matchingRules: {} } },
+        ],
+      },
       pact({ project: { id: 1 } }),
       api({ ...schema, oneOf: [] }),
       { ...api(schema), openapi: "2.0" },

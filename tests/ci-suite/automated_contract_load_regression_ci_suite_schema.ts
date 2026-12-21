@@ -7,9 +7,14 @@ export const R36_F15_CLOUDEVENT_TYPE =
 export const DEFAULT_MAX_PIPELINE_DURATION_MS = 480_000;
 
 const name = z.string().trim().min(1).max(256);
-const field = name.refine(
-  (v) => !["__proto__", "constructor", "prototype"].includes(v),
-);
+const field = z
+  .string()
+  .min(1)
+  .max(256)
+  .refine(
+    (v) =>
+      v === v.trim() && !["__proto__", "constructor", "prototype"].includes(v),
+  );
 const status = z.number().int().min(100).max(599);
 export const HttpMethodSchema = z.enum([
   "GET",
@@ -34,6 +39,7 @@ export const OpenApiEndpointContractSchema = z
   .strictObject({
     method: HttpMethodSchema,
     path: name.regex(/^\/[^\s?#]*$/),
+    bodyRequired: z.boolean().optional(),
     requiredFields: z.array(field).max(256),
     fieldTypes: z.record(field, OpenApiFieldTypeSchema),
   })

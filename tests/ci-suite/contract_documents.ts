@@ -31,6 +31,7 @@ const operation = z.object({
   parameters: z.array(z.never()).optional(),
   requestBody: z
     .object({
+      required: z.boolean().optional(),
       content: z.strictObject({
         "application/json": z.object({ schema: jsonSchema }),
       }),
@@ -55,6 +56,7 @@ export const openApiRequests = z
         output.push({
           method: verb.data,
           path,
+          ...(op.requestBody?.required ? { bodyRequired: true } : {}),
           requiredFields: shape?.required ?? [],
           fieldTypes: Object.fromEntries(
             Object.entries(shape?.properties ?? {}).map(([key, value]) => [

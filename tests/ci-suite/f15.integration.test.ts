@@ -232,6 +232,48 @@ describe("F15 HTTP and migrated SQLite", () => {
     expect(text).toContain(ids.one);
     expect(text).not.toContain(ids.two);
   });
+  it("checks generated users and tenant boundaries with real HTTP credentials", async () => {
+    const tenantIds = Array.from({ length: 8 }, (_, i) => "tenant-" + i);
+    const owned = new Map<string, { id: string; token: string }>();
+    const now = Math.floor(Date.now() / 1000);
+    for (const tenant of tenantIds) {
+      const token = signBearerToken(
+        {
+          tid: tenant,
+          sub: "editor-" + tenant,
+          roles: ["editor"],
+          iat: now,
+          exp: now + 120,
+        },
+        secret,
+      );
+      const created = await request("", "POST", report, "", {
+        authorization: "Bearer " + token,
+        "Idempotency-Key": "same-key",
+      });
+      expect(created.status).toBe(201);
+      owned.set(tenant, { id: (await created.json()).record.id, token });
+    }
+    const cases = tenantIds.flatMap((actorTenantId) =>
+      tenantIds.map((resourceTenantId) => ({
+        actorTenantId,
+        resourceTenantId,
+        expectedStatus: actorTenantId === resourceTenantId ? 200 : 403,
+      })),
+    );
+    expect(cases).toHaveLength(64);
+    for (const { actorTenantId, resourceTenantId, expectedStatus } of cases) {
+      const owner = owned.get(resourceTenantId)!;
+      const actor = owned.get(actorTenantId)!;
+      const response = await request("/" + owner.id, "GET", undefined, "", {
+        authorization: "Bearer " + actor.token,
+      });
+      expect(response.status).toBe(expectedStatus);
+      const text = await response.text();
+      if (actorTenantId === resourceTenantId) expect(text).toContain(owner.id);
+      else expect(text).not.toContain(owner.id);
+    }
+  });
   it("requires fresh revisions and preserves a tombstone on delete", async () => {
     const path = "/" + (await create());
     expect(
