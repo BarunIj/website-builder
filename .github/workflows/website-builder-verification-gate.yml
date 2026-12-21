@@ -79,11 +79,12 @@ jobs:
           node-version: "24"
           cache: "npm"
 
-      - name: Install locked dependencies and the SQLite binding
+      - name: Install locked dependencies, SQLite and the pinned Electron runtime
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm --prefix testing/fake-llm-server ci --ignore-scripts --no-audit --no-fund
           npm rebuild better-sqlite3
+          npm run hydrate-electron
 
       - name: Check formatting and lint
         run: |
@@ -98,8 +99,8 @@ jobs:
       - name: Verify feature tests, database migrations, auth and control plane
         run: |
           mkdir -p "$F15_REPORT_DIR"
-          npx --no-install vitest run --config vitest.f15.config.ts --project production --coverage --coverage.reportsDirectory="$F15_REPORT_DIR" --reporter=json --outputFile="$F15_REPORT_DIR/production.json"
-          npx --no-install vitest run src/server/ src/pages/prod-control-plane.test.tsx src/ipc/utils/renderer_security.test.ts src/ipc/handlers/cloudflare_handlers.test.ts src/ipc/utils/mcp_oauth_flow.test.ts --reporter=json --outputFile="$F15_REPORT_DIR/foundation.json"
+          npx --no-install vitest run --config vitest.f15.config.ts --project production --coverage --coverage.reportsDirectory="$F15_REPORT_DIR" --reporter=default --reporter=json --outputFile.json="$F15_REPORT_DIR/production.json"
+          npx --no-install vitest run src/server/ src/pages/prod-control-plane.test.tsx src/ipc/utils/renderer_security.test.ts src/ipc/handlers/cloudflare_handlers.test.ts src/ipc/utils/mcp_oauth_flow.test.ts --reporter=default --reporter=json --outputFile.json="$F15_REPORT_DIR/foundation.json"
           node scripts/ci/verify-pr-evidence.mjs --test-report "$F15_REPORT_DIR/production.json" --test-report "$F15_REPORT_DIR/foundation.json"
 
       - name: Install verified k6 runtime and Chromium
@@ -123,3 +124,40 @@ jobs:
           path: coverage/f15/*.json
           if-no-files-found: error
           retention-days: 7
+
+  desktop-package:
+    name: Verify Linux desktop package
+    needs: [policy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      NODE_OPTIONS: "--max-old-space-size=6144"
+      WEBSITE_BUILDER_ENABLE_DYAD_SERVICES: "false"
+      WEBSITE_BUILDER_ENABLE_TELEMETRY: "false"
+      WEBSITE_BUILDER_ENABLE_RELEASE_CHECKS: "false"
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@f4a75cfd619ee5ce8d5b864b0d183aff3c69b55a # v2.13.1
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install locked dependencies and bundled tools
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm rebuild dugite @vscode/ripgrep
+      - name: Package the desktop app without starting it
+        run: |
+          npm run build
+          test -s out/*/resources/app.asar
+          ls -lh out/*/resources/app.asar
