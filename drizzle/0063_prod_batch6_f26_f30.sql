@@ -13,9 +13,11 @@ CREATE TABLE IF NOT EXISTS website_builder_comms_delivery_log_f26 (
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_wb_f26_tenant_idem ON website_builder_comms_delivery_log_f26 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f26_tenant_updated ON website_builder_comms_delivery_log_f26 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_enterprise_scim_sync_f27 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -28,9 +30,11 @@ CREATE TABLE IF NOT EXISTS website_builder_enterprise_scim_sync_f27 (
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_wb_f27_tenant_idem ON website_builder_enterprise_scim_sync_f27 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f27_tenant_updated ON website_builder_enterprise_scim_sync_f27 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_graph_sync_entities_f28 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -43,9 +47,11 @@ CREATE TABLE IF NOT EXISTS website_builder_graph_sync_entities_f28 (
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_wb_f28_tenant_idem ON website_builder_graph_sync_entities_f28 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f28_tenant_updated ON website_builder_graph_sync_entities_f28 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_audio_media_sessions_f29 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -58,9 +64,11 @@ CREATE TABLE IF NOT EXISTS website_builder_audio_media_sessions_f29 (
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_wb_f29_tenant_idem ON website_builder_audio_media_sessions_f29 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f29_tenant_updated ON website_builder_audio_media_sessions_f29 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_ocr_extraction_jobs_f30 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -73,9 +81,11 @@ CREATE TABLE IF NOT EXISTS website_builder_ocr_extraction_jobs_f30 (
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_wb_f30_tenant_idem ON website_builder_ocr_extraction_jobs_f30 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f30_tenant_updated ON website_builder_ocr_extraction_jobs_f30 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f27_audit_chain (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -89,8 +99,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f27_audit_chain (
   created_at INTEGER NOT NULL,
   UNIQUE(tenant_id, seq_num)
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f27_audit_tenant_seq ON website_builder_f27_audit_chain(tenant_id, seq_num);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f28_graph_edges (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -101,9 +112,11 @@ CREATE TABLE IF NOT EXISTS website_builder_f28_graph_edges (
   metadata_json TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f28_edges_tenant_src ON website_builder_f28_graph_edges(tenant_id, source_entity);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f28_edges_tenant_tgt ON website_builder_f28_graph_edges(tenant_id, target_entity);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f29_voice_chunks (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -116,8 +129,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f29_voice_chunks (
   byte_size INTEGER NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f29_chunks_tenant_sess ON website_builder_f29_voice_chunks(tenant_id, session_id, seq_num);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f30_ocr_pages (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -130,4 +144,5 @@ CREATE TABLE IF NOT EXISTS website_builder_f30_ocr_pages (
   page_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f30_pages_tenant_job ON website_builder_f30_ocr_pages(tenant_id, job_id, page_num);

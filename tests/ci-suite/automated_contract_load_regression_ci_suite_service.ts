@@ -8,6 +8,7 @@ import {
   buildCloudEvent,
   type CloudEventEnvelope,
   formatSseStream,
+  sha256Checksum,
   TenantCircuitBreaker,
 } from "../../src/server/prod/runtime_primitives";
 import {
@@ -32,7 +33,18 @@ import {
 
 const CLOUDEVENT_SOURCE = "/tests/ci-suite/r36-f15";
 
+export class ReplayConflict extends Error {
+  constructor(readonly status: 410 | 422) {
+    super(
+      status === 410
+        ? "Report was deleted"
+        : "Idempotency key already used for different evidence",
+    );
+  }
+}
+
 export interface CiSuiteEvaluationPayload {
+  requestHash: string;
   suiteName: string;
   schemaDrift: SchemaDriftResult;
   idorEvaluation: IdorEvaluationResult;
@@ -75,6 +87,7 @@ export class AutomatedContractLoadRegressionCiSuiteService {
     const startMs = Date.now();
     const parsed = CiSuiteCreateSchema.parse(params.input);
 
+    const requestHash = sha256Checksum(parsed);
     const existing = this.repo.findByIdempotencyKey(
       params.tenantId,
       params.idempotencyKey,
@@ -83,6 +96,9 @@ export class AutomatedContractLoadRegressionCiSuiteService {
       const existingPayload = JSON.parse(
         existing.payloadJson,
       ) as CiSuiteEvaluationPayload;
+      if (existing.deletedAt !== null) throw new ReplayConflict(410);
+      if (existingPayload.requestHash !== requestHash)
+        throw new ReplayConflict(422);
       const cloudEvent = buildCloudEvent({
         type: R36_F15_CLOUDEVENT_TYPE,
         source: CLOUDEVENT_SOURCE,
@@ -121,18 +137,23 @@ export class AutomatedContractLoadRegressionCiSuiteService {
     });
 
     const breakerOpen = this.breaker.isOpen(params.tenantId);
-    const isDegraded = Boolean(parsed.simulateDegraded) || breakerOpen;
-
+    const missing =
+      parsed.pipelineDurationMs === undefined ||
+      !loadAndSla.sampleCount ||
+      !idorEvaluation.crossTenantProbes ||
+      !idorEvaluation.sameTenantProbes;
+    const isDegraded = missing || breakerOpen;
     let status: CiSuiteStatus;
     let degradedReason: string | null = null;
     if (isDegraded) {
       status = "degraded_fallback";
-      degradedReason = parsed.simulateDegraded
-        ? "simulated_degraded"
-        : "circuit_breaker_open";
+      degradedReason = breakerOpen
+        ? "circuit_breaker_open"
+        : "incomplete_evidence";
     } else if (
       schemaDrift.compatible &&
       idorEvaluation.passed &&
+      loadAndSla.errorCount === 0 &&
       loadAndSla.withinPipelineSla
     ) {
       status = "passed";
@@ -142,6 +163,7 @@ export class AutomatedContractLoadRegressionCiSuiteService {
     }
 
     const payload: CiSuiteEvaluationPayload = {
+      requestHash,
       suiteName: parsed.suiteName,
       schemaDrift,
       idorEvaluation,

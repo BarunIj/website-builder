@@ -162,3 +162,23 @@ describe("prod_auth_guard fail-closed authentication, tenant isolation, and RBAC
     expect(resTampered.ok).toBe(false);
   });
 });
+
+it("rejects invalid role lists even when a valid role is present", async () => {
+  const result = await authenticateAndAuthorize(
+    { headers: { "x-api-key": "invalid-role-record" } },
+    {
+      apiKeyRepo: {
+        findActiveByKeyHash: () => ({
+          keyId: "key",
+          tenantId: "one",
+          actorId: "actor",
+          roles: JSON.parse('["owner","unknown"]'),
+          revokedAt: null,
+          expiresAt: null,
+        }),
+      },
+    },
+    { requiredRole: "viewer" },
+  );
+  expect(result.ok).toBe(false);
+});

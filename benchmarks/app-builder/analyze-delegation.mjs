@@ -33,9 +33,11 @@ function spawnCounts(file) {
     const name = n.toolName ?? n.tool_name;
     const input = n.input ?? n.args;
     if (name === "spawn_agent" && input && typeof input === "object") {
-      (input.persona ?? input.agentType) === "implementer"
-        ? implementer++
-        : explorer++;
+      if ((input.persona ?? input.agentType) === "implementer") {
+        implementer++;
+      } else {
+        explorer++;
+      }
     }
     for (const v of Object.values(n)) walk(v);
   };

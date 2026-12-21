@@ -2,6 +2,7 @@ name: Website Builder Verification Gate
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
     branches: [main]
   push:
     branches: [main]
@@ -26,12 +27,13 @@ jobs:
           egress-policy: audit
 
       - name: Checkout repository
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node.js 24
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "24"
 
@@ -46,7 +48,7 @@ jobs:
             printf '%s\n' "$PR_BODY" > /tmp/pr_body.md
             node scripts/ci/verify-pr-evidence.mjs --pr-body /tmp/pr_body.md --diff /tmp/pr.diff
           else
-            git diff HEAD~1..HEAD > /tmp/pr.diff || true
+            git diff HEAD~1..HEAD > /tmp/pr.diff
             node scripts/ci/verify-pr-evidence.mjs --diff /tmp/pr.diff
           fi
 
@@ -55,7 +57,10 @@ jobs:
     needs: [policy]
     if: always() && needs.policy.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 8
+    env:
+      VITE_CJS_IGNORE_WARNING: "true"
+      F15_REPORT_DIR: coverage/f15
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@f4a75cfd619ee5ce8d5b864b0d183aff3c69b55a # v2.13.1
@@ -63,31 +68,57 @@ jobs:
           egress-policy: audit
 
       - name: Checkout repository
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js 24
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "24"
           cache: "npm"
 
-      - name: Install dependencies
-        run: npm ci --ignore-scripts
-
-      - name: Check formatting
-        run: npx oxfmt --check
-
-      - name: Run linter (zero warnings)
-        run: npx oxlint --deny-warnings scripts/ci src/server core
-
-      - name: Run TypeScript typecheck
-        run: npm run ts:main
-
-      - name: Run verification test suite with JSON report
+      - name: Install locked dependencies and the SQLite binding
         run: |
-          npx vitest run --reporter=json --outputFile=/tmp/wb-verification-report.json \
-            scripts/ci/verify-pr-evidence.test.ts \
-            src/server/auth/prod_auth_guard.test.ts
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm --prefix testing/fake-llm-server ci --ignore-scripts --no-audit --no-fund
+          npm rebuild better-sqlite3
 
-      - name: Verify JSON test report integrity
-        run: node scripts/ci/verify-pr-evidence.mjs --test-report /tmp/wb-verification-report.json
+      - name: Check formatting and lint
+        run: |
+          npm run fmt:check
+          npx --no-install oxlint --deny-warnings
+
+      - name: Check application, feature modules and workers
+        run: |
+          npm run ts:main -- --singleThreaded
+          npm run ts:workers
+
+      - name: Verify feature tests, database migrations, auth and control plane
+        run: |
+          mkdir -p "$F15_REPORT_DIR"
+          npx --no-install vitest run --project production --reporter=json --outputFile="$F15_REPORT_DIR/production.json"
+          npx --no-install vitest run src/server/ src/pages/prod-control-plane.test.tsx src/ipc/utils/renderer_security.test.ts --reporter=json --outputFile="$F15_REPORT_DIR/foundation.json"
+          node scripts/ci/verify-pr-evidence.mjs --test-report "$F15_REPORT_DIR/production.json" --test-report "$F15_REPORT_DIR/foundation.json"
+
+      - name: Install verified k6 runtime and Chromium
+        run: |
+          curl -fLsS --retry 3 --max-time 60 https://github.com/grafana/k6/releases/download/v1.0.0/k6-v1.0.0-linux-amd64.tar.gz -o "$RUNNER_TEMP/k6.tgz"
+          echo "5eb2236bc76a3c5cced12aaf0fd76c4b1ceac5ea040c70388a3d272b46595b59  $RUNNER_TEMP/k6.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/k6.tgz" -C "$RUNNER_TEMP" k6-v1.0.0-linux-amd64/k6
+          echo "K6_BIN=$RUNNER_TEMP/k6-v1.0.0-linux-amd64/k6" >> "$GITHUB_ENV"
+          npx --no-install playwright install --only-shell chromium
+
+      - name: Build client and exercise the isolated HTTP server
+        run: |
+          node scripts/ci/build-control-plane.mjs
+          node scripts/ci/f15-smoke.mjs
+
+      - name: Publish test and performance evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: verification-${{ github.sha }}-${{ github.run_attempt }}
+          path: coverage/f15/*.json
+          if-no-files-found: error
+          retention-days: 7

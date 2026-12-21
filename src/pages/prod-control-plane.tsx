@@ -348,35 +348,11 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
     endpoint:
       "/api/v2/website_builder/automated-contract-load-regression-ci-suite",
     defaultPayload: () => ({
-      suiteName: "nightly-contract-suite",
-      baselineContract: [
-        {
-          method: "GET",
-          path: "/api/v2/projects",
-          requiredFields: ["id"],
-          fieldTypes: { id: "string" },
-        },
-      ],
-      candidateContract: [
-        {
-          method: "GET",
-          path: "/api/v2/projects",
-          requiredFields: ["id"],
-          fieldTypes: { id: "string", name: "string" },
-        },
-      ],
-      idorProbes: [
-        {
-          actorTenantId: "tenant_alpha",
-          resourceTenantId: "tenant_beta",
-          expectedStatus: 403,
-          observedStatus: 403,
-        },
-      ],
-      loadSamples: [
-        { endpoint: "/api/v2/projects", latencyMs: 18, statusCode: 200 },
-      ],
-      pipelineDurationMs: 42000,
+      suiteName: "",
+      baselineContract: [],
+      candidateContract: [],
+      idorProbes: [],
+      loadSamples: [],
     }),
   },
   {
@@ -1226,21 +1202,25 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
 ];
 
 export interface ProdControlPlanePageProps {
+  onlyFeature?: Batch1FeatureKey;
   apiBaseUrl?: string;
   initialApiKey?: string;
   fetchImpl?: typeof fetch;
 }
 
 export function ProdControlPlanePage({
+  onlyFeature,
   apiBaseUrl = "",
   initialApiKey = "",
   fetchImpl = globalThis.fetch,
 }: ProdControlPlanePageProps) {
   const [selectedFeature, setSelectedFeature] =
-    React.useState<Batch1FeatureKey>("f01");
+    React.useState<Batch1FeatureKey>(onlyFeature ?? "f01");
+  const [evidence, setEvidence] = React.useState("");
   const [apiKey, setApiKey] = React.useState<string>(initialApiKey);
-  const [idempotencyKey, setIdempotencyKey] =
-    React.useState<string>("idem-ui-1");
+  const [idempotencyKey, setIdempotencyKey] = React.useState<string>(
+    onlyFeature === "f15" ? crypto.randomUUID() : "idem-ui-1",
+  );
   const [records, setRecords] = React.useState<ProdRecordView[]>([]);
   const [loading, setLoading] = React.useState<boolean>(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -1292,6 +1272,13 @@ export function ProdControlPlanePage({
     }
   }, [apiBaseUrl, buildHeaders, fetchImpl, meta.endpoint]);
 
+  const readEvidence = () => {
+    const value: unknown = JSON.parse(evidence);
+    if (!value || typeof value !== "object" || Array.isArray(value))
+      throw new Error("Enter a report object");
+    return value as Record<string, unknown>;
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -1301,7 +1288,9 @@ export function ProdControlPlanePage({
       const res = await fetchImpl(`${apiBaseUrl}${meta.endpoint}`, {
         method: "POST",
         headers: buildHeaders({ "Idempotency-Key": idempotencyKey }),
-        body: JSON.stringify(meta.defaultPayload()),
+        body: JSON.stringify(
+          selectedFeature === "f15" ? readEvidence() : meta.defaultPayload(),
+        ),
       });
       const json = (await res.json()) as {
         record?: ProdRecordView;
@@ -1311,6 +1300,11 @@ export function ProdControlPlanePage({
       if (!res.ok) {
         setError(json.error?.message ?? `Create failed (${res.status})`);
         return;
+      }
+      if (selectedFeature === "f15") {
+        setDomainActionResult(
+          JSON.stringify(json, null, selectedFeature === "f15" ? 2 : undefined),
+        );
       }
       setStatusBanner(
         json.degraded
@@ -1354,13 +1348,18 @@ export function ProdControlPlanePage({
     try {
       const res = await fetchImpl(`${apiBaseUrl}${meta.endpoint}/${rec.id}`, {
         method: "DELETE",
-        headers: buildHeaders(),
+        headers: buildHeaders(
+          selectedFeature === "f15"
+            ? { "If-Match": '"' + rec.version + '"' }
+            : undefined,
+        ),
       });
       if (!res.ok) {
         const json = (await res.json()) as { error?: { message?: string } };
         setError(json.error?.message ?? `Delete failed (${res.status})`);
         return;
       }
+      setDomainActionResult(null);
       setStatusBanner(`Deleted ${rec.id}`);
       await refreshRecords();
     } catch (err) {
@@ -1392,7 +1391,9 @@ export function ProdControlPlanePage({
         setError(json.error?.message ?? `${label} failed (${res.status})`);
         return;
       }
-      setDomainActionResult(JSON.stringify(json));
+      setDomainActionResult(
+        JSON.stringify(json, null, selectedFeature === "f15" ? 2 : undefined),
+      );
       setStatusBanner(`${meta.code}: ${label} succeeded`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Network error");
@@ -1408,23 +1409,34 @@ export function ProdControlPlanePage({
     >
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold">
-          Website Builder Production Control Plane (R36-F01–F80)
+          {onlyFeature === "f15"
+            ? "Contract and load reports"
+            : "Website Builder Production Control Plane (R36-F01–F80)"}
         </h1>
         <p className="text-sm text-muted-foreground">
-          Authenticated CRUD operations backed by Drizzle SQLite and fail-closed
-          RBAC.
+          {onlyFeature === "f15"
+            ? "Review recorded checks for your workspace. Import only measurements from a trusted test run."
+            : "Authenticated CRUD operations backed by Drizzle SQLite and fail-closed RBAC."}
         </p>
       </header>
 
       <div className="flex flex-wrap gap-2" role="tablist">
-        {BATCH1_ENDPOINTS.map((item) => (
+        {BATCH1_ENDPOINTS.filter(
+          (item) => !onlyFeature || item.key === onlyFeature,
+        ).map((item) => (
           <button
             key={item.key}
             type="button"
             role="tab"
+            disabled={loading}
             aria-selected={selectedFeature === item.key}
             onClick={() => {
               setSelectedFeature(item.key);
+              if (item.key === "f15") setIdempotencyKey(crypto.randomUUID());
+              setRecords([]);
+              setError(null);
+              setStatusBanner(null);
+              setEvidence("");
               setDomainActionResult(null);
             }}
             className="px-3 py-1.5 rounded border text-sm"
@@ -1440,7 +1452,16 @@ export function ProdControlPlanePage({
           <input
             type="password"
             value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
+            autoComplete="off"
+            disabled={loading}
+            onChange={(e) => {
+              setApiKey(e.target.value);
+              setError(null);
+              setStatusBanner(null);
+              setRecords([]);
+              setDomainActionResult(null);
+              setEvidence("");
+            }}
             placeholder="wb_live_..."
             className="border rounded px-2 py-1"
           />
@@ -1454,6 +1475,18 @@ export function ProdControlPlanePage({
             className="border rounded px-2 py-1"
           />
         </label>
+        {selectedFeature === "f15" && (
+          <label className="md:col-span-3">
+            <span>Report JSON</span>
+            <textarea
+              rows={9}
+              disabled={loading}
+              value={evidence}
+              placeholder="Paste the suite name, baseline and candidate contracts, tenant probes, load samples and duration."
+              onChange={(event) => setEvidence(event.target.value)}
+            />
+          </label>
+        )}
         <div className="flex items-end gap-2 flex-wrap">
           <button
             type="submit"
@@ -1576,33 +1609,40 @@ export function ProdControlPlanePage({
             </button>
           )}
           {selectedFeature === "f15" && (
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() =>
-                void runDomainAction("Check Schema Drift", "/schema-drift", {
-                  baselineContract: [
-                    {
-                      method: "GET",
-                      path: "/api/v2/projects",
-                      requiredFields: ["id"],
-                      fieldTypes: { id: "string" },
-                    },
-                  ],
-                  candidateContract: [
-                    {
-                      method: "GET",
-                      path: "/api/v2/projects",
-                      requiredFields: ["id"],
-                      fieldTypes: { id: "string" },
-                    },
-                  ],
-                })
-              }
-              className="px-3 py-1.5 rounded border text-sm"
-            >
-              Check Schema Drift
-            </button>
+            <>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => {
+                  try {
+                    const { baselineContract, candidateContract } =
+                      readEvidence();
+                    void runDomainAction(
+                      "Check Schema Drift",
+                      "/schema-drift",
+                      { baselineContract, candidateContract },
+                    );
+                  } catch {
+                    setError("Enter a valid JSON report first.");
+                  }
+                }}
+              >
+                Check Schema Drift
+              </button>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => {
+                  setEvidence("");
+                  setIdempotencyKey(crypto.randomUUID());
+                  setDomainActionResult(null);
+                  setStatusBanner(null);
+                  setError(null);
+                }}
+              >
+                New report
+              </button>
+            </>
           )}
         </div>
       </form>
@@ -1706,6 +1746,7 @@ export function ProdControlPlanePage({
                 )}
                 <button
                   type="button"
+                  disabled={loading}
                   onClick={() => void handleAdvanceVersion(rec)}
                   className="px-2 py-1 rounded border text-xs"
                 >
@@ -1713,6 +1754,7 @@ export function ProdControlPlanePage({
                 </button>
                 <button
                   type="button"
+                  disabled={loading}
                   onClick={() => void handleDelete(rec)}
                   className="px-2 py-1 rounded border text-xs"
                 >

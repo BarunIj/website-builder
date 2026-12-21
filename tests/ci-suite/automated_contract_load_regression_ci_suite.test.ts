@@ -141,10 +141,12 @@ describe("R36-F15 Automated Contract, Load & Regression CI Suite", () => {
     const matrixA = generateIdorProbeMatrix({
       tenantIds: ["tenant-a", "tenant-b", "tenant-c"],
       seed: "r36-f15-seed",
+      observeStatus: (actor, resource) => (actor === resource ? 200 : 403),
     });
     const matrixB = generateIdorProbeMatrix({
       tenantIds: ["tenant-a", "tenant-b", "tenant-c"],
       seed: "r36-f15-seed",
+      observeStatus: (actor, resource) => (actor === resource ? 200 : 403),
     });
     expect(matrixA).toEqual(matrixB);
     expect(matrixA.length).toBe(9);
@@ -226,6 +228,12 @@ describe("R36-F15 Automated Contract, Load & Regression CI Suite", () => {
         idorProbes: [
           {
             actorTenantId: "tenant-a",
+            resourceTenantId: "tenant-a",
+            expectedStatus: 200,
+            observedStatus: 200,
+          },
+          {
+            actorTenantId: "tenant-a",
             resourceTenantId: "tenant-b",
             expectedStatus: 403,
             observedStatus: 403,
@@ -243,7 +251,7 @@ describe("R36-F15 Automated Contract, Load & Regression CI Suite", () => {
     const breaker = new TenantCircuitBreaker(1, 30_000, 30_000);
     const { service } = makeHarness(breaker);
 
-    const created = service.create({
+    const request = {
       tenantId: "tenant-a",
       actorId: "actor-1",
       idempotencyKey: "suite-idem-1",
@@ -252,6 +260,12 @@ describe("R36-F15 Automated Contract, Load & Regression CI Suite", () => {
         baselineContract: baseContract,
         candidateContract: baseContract,
         idorProbes: [
+          {
+            actorTenantId: "tenant-a",
+            resourceTenantId: "tenant-a",
+            expectedStatus: 200,
+            observedStatus: 200,
+          },
           {
             actorTenantId: "tenant-a",
             resourceTenantId: "tenant-b",
@@ -264,24 +278,19 @@ describe("R36-F15 Automated Contract, Load & Regression CI Suite", () => {
         ],
         pipelineDurationMs: 45_000,
       },
-    });
+    } satisfies Parameters<typeof service.create>[0];
+    const created = service.create(request);
     expect(created.row.status).toBe("passed");
     expect(created.deduplicated).toBe(false);
     expect(created.cloudEvent.type).toBe(R36_F15_CLOUDEVENT_TYPE);
 
-    const replay = service.create({
-      tenantId: "tenant-a",
-      actorId: "actor-1",
-      idempotencyKey: "suite-idem-1",
-      input: {
-        suiteName: "nightly-contract-suite",
-        baselineContract: baseContract,
-        candidateContract: baseContract,
-        idorProbes: [],
-        loadSamples: [],
-        pipelineDurationMs: 45_000,
-      },
-    });
+    expect(() =>
+      service.create({
+        ...request,
+        input: { ...request.input, loadSamples: [] },
+      }),
+    ).toThrow("different evidence");
+    const replay = service.create(request);
     expect(replay.deduplicated).toBe(true);
     expect(replay.row.id).toBe(created.row.id);
 
@@ -295,11 +304,10 @@ describe("R36-F15 Automated Contract, Load & Regression CI Suite", () => {
         candidateContract: baseContract,
         idorProbes: [],
         loadSamples: [],
-        simulateDegraded: true,
       },
     });
     expect(degraded.row.status).toBe("degraded_fallback");
-    expect(degraded.payload.degradedReason).toBe("simulated_degraded");
+    expect(degraded.payload.degradedReason).toBe("incomplete_evidence");
 
     breaker.recordFailure("tenant-b");
     const breakerDegraded = service.create({
@@ -337,7 +345,7 @@ describe("R36-F15 Automated Contract, Load & Regression CI Suite", () => {
         tenantId: "tenant-a",
         actorId: "actor-1",
         id: created.row.id,
-        input: { expectedVersion: 1, status: "passed" },
+        input: { expectedVersion: 1 },
       }),
     ).toThrow(OptimisticLockError);
 

@@ -172,7 +172,7 @@ export interface GenerateIdorProbeMatrixParams {
   probeCount?: number;
   seed?: number | string;
   includeSameTenant?: boolean;
-  observeStatus?: (actorTenantId: string, resourceTenantId: string) => number;
+  observeStatus: (actorTenantId: string, resourceTenantId: string) => number;
 }
 
 /**
@@ -188,10 +188,9 @@ export function generateIdorProbeMatrix(
 
   const rng = createMulberry32(hashSeed(params.seed ?? 42));
   const includeSameTenant = params.includeSameTenant ?? true;
-  const observe =
-    params.observeStatus ??
-    ((actorTenantId: string, resourceTenantId: string) =>
-      actorTenantId === resourceTenantId ? 200 : 403);
+  if (uniqueTenants.length > 64)
+    throw new RangeError("Probe matrix exceeds 64 tenants");
+  const observe = params.observeStatus;
 
   const pairs: Array<{ actorTenantId: string; resourceTenantId: string }> = [];
   for (const actorTenantId of uniqueTenants) {
@@ -253,6 +252,7 @@ export function evaluateIdorProbes(
       }
     } else {
       sameTenantProbes += 1;
+      if (probe.observedStatus !== 200) leaks.push(probe);
     }
   }
 
@@ -261,7 +261,7 @@ export function evaluateIdorProbes(
     crossTenantProbes,
     sameTenantProbes,
     leaks,
-    passed: leaks.length === 0,
+    passed: crossTenantProbes > 0 && sameTenantProbes > 0 && leaks.length === 0,
   };
 }
 
@@ -310,7 +310,7 @@ export function evaluateLoadAndSla(params: {
 
   const totalLatency = sortedLatencies.reduce((acc, v) => acc + v, 0);
   const errorCount = params.loadSamples.filter(
-    (s) => s.statusCode >= 400,
+    (s) => s.statusCode < 200 || s.statusCode >= 300,
   ).length;
 
   return {

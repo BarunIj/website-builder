@@ -129,3 +129,35 @@ describe("verify-pr-evidence policy validator", () => {
     ).toBe(false);
   });
 });
+
+it("rejects inconsistent test counters, failed suites, and hidden pending results", () => {
+  const report = {
+    success: true,
+    numTotalTests: 1,
+    numFailedTests: 0,
+    numPassedTests: 1,
+    numPendingTests: 0,
+  };
+  for (const bad of [
+    { numFailedTests: -1 },
+    { numTotalTests: "1" },
+    { numTodoTests: 0.2 },
+    { numFailedTestSuites: 1 },
+    { testResults: [] },
+    {
+      testResults: [
+        { status: "passed", assertionResults: [{ status: "pending" }] },
+      ],
+    },
+  ]) {
+    expect(validateTestReport({ ...report, ...bad }).ok).toBe(false);
+  }
+  expect(
+    validateTestReport({
+      ...report,
+      testResults: [
+        { status: "passed", assertionResults: [{ status: "passed" }] },
+      ],
+    }).ok,
+  ).toBe(true);
+});

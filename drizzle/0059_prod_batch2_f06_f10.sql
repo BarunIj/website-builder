@@ -10,9 +10,11 @@ CREATE TABLE IF NOT EXISTS `website_builder_core_f06_state_f06` (
   `created_at` integer NOT NULL,
   `updated_at` integer NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS `uniq_wb_f06_tenant_idem` ON `website_builder_core_f06_state_f06` (`tenant_id`, `idempotency_key`);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS `idx_wb_f06_tenant_status` ON `website_builder_core_f06_state_f06` (`tenant_id`, `status`);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS `website_builder_core_f07_state_f07` (
   `id` text PRIMARY KEY NOT NULL,
   `tenant_id` text NOT NULL,
@@ -25,9 +27,11 @@ CREATE TABLE IF NOT EXISTS `website_builder_core_f07_state_f07` (
   `created_at` integer NOT NULL,
   `updated_at` integer NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS `uniq_wb_f07_tenant_idem` ON `website_builder_core_f07_state_f07` (`tenant_id`, `idempotency_key`);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS `idx_wb_f07_tenant_status` ON `website_builder_core_f07_state_f07` (`tenant_id`, `status`);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS `website_builder_core_f08_state_f08` (
   `id` text PRIMARY KEY NOT NULL,
   `tenant_id` text NOT NULL,
@@ -40,9 +44,11 @@ CREATE TABLE IF NOT EXISTS `website_builder_core_f08_state_f08` (
   `created_at` integer NOT NULL,
   `updated_at` integer NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS `uniq_wb_f08_tenant_idem` ON `website_builder_core_f08_state_f08` (`tenant_id`, `idempotency_key`);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS `idx_wb_f08_tenant_status` ON `website_builder_core_f08_state_f08` (`tenant_id`, `status`);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS `website_builder_reliability_incidents_f09` (
   `id` text PRIMARY KEY NOT NULL,
   `tenant_id` text NOT NULL,
@@ -55,9 +61,11 @@ CREATE TABLE IF NOT EXISTS `website_builder_reliability_incidents_f09` (
   `created_at` integer NOT NULL,
   `updated_at` integer NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS `uniq_wb_f09_tenant_idem` ON `website_builder_reliability_incidents_f09` (`tenant_id`, `idempotency_key`);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS `idx_wb_f09_tenant_status` ON `website_builder_reliability_incidents_f09` (`tenant_id`, `status`);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS `website_builder_ai_routing_traces_f10` (
   `id` text PRIMARY KEY NOT NULL,
   `tenant_id` text NOT NULL,
@@ -70,9 +78,11 @@ CREATE TABLE IF NOT EXISTS `website_builder_ai_routing_traces_f10` (
   `created_at` integer NOT NULL,
   `updated_at` integer NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS `uniq_wb_f10_tenant_idem` ON `website_builder_ai_routing_traces_f10` (`tenant_id`, `idempotency_key`);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS `idx_wb_f10_tenant_status` ON `website_builder_ai_routing_traces_f10` (`tenant_id`, `status`);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS `website_builder_f07_durable_queue` (
   `id` text PRIMARY KEY NOT NULL,
   `tenant_id` text NOT NULL,
@@ -87,8 +97,9 @@ CREATE TABLE IF NOT EXISTS `website_builder_f07_durable_queue` (
   `created_at` integer NOT NULL,
   `updated_at` integer NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS `idx_wb_f07_queue_tenant_status_due` ON `website_builder_f07_durable_queue` (`tenant_id`, `status`, `next_attempt_at`);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS `website_builder_f09_rebac_tuples` (
   `id` text PRIMARY KEY NOT NULL,
   `tenant_id` text NOT NULL,
@@ -98,9 +109,11 @@ CREATE TABLE IF NOT EXISTS `website_builder_f09_rebac_tuples` (
   `object_id` text NOT NULL,
   `created_at` integer NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS `uniq_wb_f09_tuple` ON `website_builder_f09_rebac_tuples` (`tenant_id`, `subject`, `relation`, `object_type`, `object_id`);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS `idx_wb_f09_tuple_tenant_obj` ON `website_builder_f09_rebac_tuples` (`tenant_id`, `object_type`, `object_id`);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS `website_builder_f09_outbox` (
   `id` text PRIMARY KEY NOT NULL,
   `tenant_id` text NOT NULL,
@@ -112,4 +125,5 @@ CREATE TABLE IF NOT EXISTS `website_builder_f09_outbox` (
   `dispatched_at` integer,
   `created_at` integer NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS `idx_wb_f09_outbox_tenant_status` ON `website_builder_f09_outbox` (`tenant_id`, `status`);

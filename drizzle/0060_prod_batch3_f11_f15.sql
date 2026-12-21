@@ -14,9 +14,10 @@ CREATE TABLE IF NOT EXISTS website_builder_telemetry_slo_windows_f11 (
   updated_at INTEGER NOT NULL,
   UNIQUE (tenant_id, idempotency_key)
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f11_tenant_status
   ON website_builder_telemetry_slo_windows_f11 (tenant_id, status);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_mcp_tool_invocations_f12 (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -30,9 +31,10 @@ CREATE TABLE IF NOT EXISTS website_builder_mcp_tool_invocations_f12 (
   updated_at INTEGER NOT NULL,
   UNIQUE (tenant_id, idempotency_key)
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f12_tenant_status
   ON website_builder_mcp_tool_invocations_f12 (tenant_id, status);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_cloudevents_outbox_f13 (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -46,9 +48,10 @@ CREATE TABLE IF NOT EXISTS website_builder_cloudevents_outbox_f13 (
   updated_at INTEGER NOT NULL,
   UNIQUE (tenant_id, idempotency_key)
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f13_tenant_status
   ON website_builder_cloudevents_outbox_f13 (tenant_id, status);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_search_sync_checkpoints_f14 (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -62,9 +65,10 @@ CREATE TABLE IF NOT EXISTS website_builder_search_sync_checkpoints_f14 (
   updated_at INTEGER NOT NULL,
   UNIQUE (tenant_id, idempotency_key)
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f14_tenant_status
   ON website_builder_search_sync_checkpoints_f14 (tenant_id, status);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_ci_quality_snapshots_f15 (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -78,9 +82,10 @@ CREATE TABLE IF NOT EXISTS website_builder_ci_quality_snapshots_f15 (
   updated_at INTEGER NOT NULL,
   UNIQUE (tenant_id, idempotency_key)
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f15_tenant_status
   ON website_builder_ci_quality_snapshots_f15 (tenant_id, status);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f13_workflow_outbox (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -99,9 +104,10 @@ CREATE TABLE IF NOT EXISTS website_builder_f13_workflow_outbox (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f13_outbox_tenant_status_due
   ON website_builder_f13_workflow_outbox (tenant_id, status, next_attempt_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f14_search_documents (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -114,5 +120,6 @@ CREATE TABLE IF NOT EXISTS website_builder_f14_search_documents (
   updated_at INTEGER NOT NULL,
   UNIQUE (tenant_id, doc_id)
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f14_doc_tenant
   ON website_builder_f14_search_documents (tenant_id);

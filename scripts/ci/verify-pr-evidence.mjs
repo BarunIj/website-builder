@@ -146,6 +146,44 @@ export function validateTestReport(report) {
   }
 
   // Support Vitest JSON format (numTotalTests, numPassedTests, numFailedTests, numPendingTests, success)
+  for (const key of [
+    "numTotalTests",
+    "numPassedTests",
+    "numFailedTests",
+    "numPendingTests",
+    "numTodoTests",
+    "numSkippedTests",
+    "numFailedTestSuites",
+    "numPendingTestSuites",
+  ]) {
+    if (
+      (key in report ||
+        ["numTotalTests", "numPassedTests", "numFailedTests"].includes(key)) &&
+      (!Number.isSafeInteger(report[key]) || report[key] < 0)
+    ) {
+      errors.push(`Invalid or missing test count: ${key}`);
+    }
+  }
+  if (report.numFailedTestSuites || report.numPendingTestSuites) {
+    errors.push("Failed or pending suites are forbidden.");
+  }
+  if ("testResults" in report) {
+    const rows = report.testResults;
+    if (
+      !Array.isArray(rows) ||
+      !rows.every(
+        (row) =>
+          row?.status === "passed" &&
+          Array.isArray(row.assertionResults) &&
+          row.assertionResults.length > 0 &&
+          row.assertionResults.every((check) => check?.status === "passed"),
+      ) ||
+      rows.reduce((sum, row) => sum + row.assertionResults.length, 0) !==
+        report.numTotalTests
+    ) {
+      errors.push("Individual test results do not match the passing summary.");
+    }
+  }
   const total = Number(report.numTotalTests ?? 0);
   const passed = Number(report.numPassedTests ?? 0);
   const failed = Number(report.numFailedTests ?? 0);

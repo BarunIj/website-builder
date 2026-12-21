@@ -112,7 +112,10 @@ const server = http.createServer((req, res) => {
     if (forcedEffort && body.length) {
       try {
         const parsed = JSON.parse(body.toString("utf8"));
-        if (parsed.thinking && /^gemini\//.test(parsed.model || "")) {
+        if (
+          parsed.thinking &&
+          String(parsed.model ?? "").startsWith("gemini/")
+        ) {
           // Gemini through the engine (LiteLLM) takes a thinking BUDGET, not
           // reasoning_effort. Mirror Dyad's own thinkingBudget setting mapping
           // (thinking_utils.getGeminiThinkingBudgetTokens: medium=4000,
