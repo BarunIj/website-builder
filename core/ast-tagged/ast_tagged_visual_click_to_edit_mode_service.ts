@@ -139,6 +139,7 @@ export class AstTaggedVisualClickToEditModeService {
     actorId: string;
     idempotencyKey: string;
     input: AstClickToEditCreateInput;
+    document?: import("./source_adapter").Revision;
     nowMs?: number;
   }): AstClickToEditMutationResult {
     const startedAt = Date.now();
@@ -202,6 +203,7 @@ export class AstTaggedVisualClickToEditModeService {
       }
     }
 
+    if (params.document) payload.document = params.document;
     const { row, deduplicated } = this.repo.create({
       tenantId: params.tenantId,
       idempotencyKey: params.idempotencyKey,
@@ -322,6 +324,8 @@ export class AstTaggedVisualClickToEditModeService {
     actorId: string;
     id: string;
     input: AstClickToEditPatchInput;
+    document?: import("./source_adapter").Revision;
+    undo?: boolean;
     nowMs?: number;
   }): AstClickToEditMutationResult | null {
     const startedAt = Date.now();
@@ -446,6 +450,24 @@ export class AstTaggedVisualClickToEditModeService {
       };
     }
 
+    if (params.document) {
+      nextPayload.document = params.document;
+      if (params.undo) {
+        nextPayload.compactedProps = params.document.props;
+        nextPayload.operations = [];
+        nextPayload.compactedCount = Object.keys(params.document.props).length;
+        nextPayload.lamportClock = existingPayload.lamportClock + 1;
+        nextPayload.vectorClock = {
+          ...existingPayload.vectorClock,
+          [params.actorId]:
+            (existingPayload.vectorClock[params.actorId] ?? 0) + 1,
+        };
+      }
+      nextPayload.snapshotDigest = sha256Checksum({
+        source: params.document.digest,
+        clock: nextPayload.vectorClock,
+      });
+    }
     let updated: FeatureStateRow | null;
     try {
       updated = this.repo.updateWithOptimisticLock({

@@ -43,6 +43,7 @@ export type AstClickToEditPatchInput = z.infer<
 >;
 
 export interface AstClickToEditStoredPayload {
+  document?: import("./source_adapter").Revision;
   filePath: string;
   astNodeId: string;
   lamportClock: number;
