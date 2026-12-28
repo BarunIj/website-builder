@@ -13,9 +13,11 @@ CREATE TABLE IF NOT EXISTS website_builder_seed_generator_f61 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f61_tenant_idem ON website_builder_seed_generator_f61 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f61_tenant_updated ON website_builder_seed_generator_f61 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_prd_planner_f62 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -28,9 +30,11 @@ CREATE TABLE IF NOT EXISTS website_builder_prd_planner_f62 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f62_tenant_idem ON website_builder_prd_planner_f62 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f62_tenant_updated ON website_builder_prd_planner_f62 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_crdt_cobuild_f63 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -43,9 +47,11 @@ CREATE TABLE IF NOT EXISTS website_builder_crdt_cobuild_f63 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f63_tenant_idem ON website_builder_crdt_cobuild_f63 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f63_tenant_updated ON website_builder_crdt_cobuild_f63 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_nl_db_admin_f64 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -58,9 +64,11 @@ CREATE TABLE IF NOT EXISTS website_builder_nl_db_admin_f64 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f64_tenant_idem ON website_builder_nl_db_admin_f64 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f64_tenant_updated ON website_builder_nl_db_admin_f64 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_preview_link_f65 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -73,9 +81,11 @@ CREATE TABLE IF NOT EXISTS website_builder_preview_link_f65 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f65_tenant_idem ON website_builder_preview_link_f65 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f65_tenant_updated ON website_builder_preview_link_f65 (tenant_id, updated_at);
-
+--> statement-breakpoint
 -- Immutable ledger tables
 
 CREATE TABLE IF NOT EXISTS website_builder_f61_seed_runs (
@@ -90,8 +100,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f61_seed_runs (
   seed_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f61_seed_tenant_gen ON website_builder_f61_seed_runs (tenant_id, generator_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f62_prd_revisions (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -103,8 +114,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f62_prd_revisions (
   spec_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f62_prd_tenant_pln ON website_builder_f62_prd_revisions (tenant_id, planner_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f63_crdt_ops (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -117,8 +129,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f63_crdt_ops (
   state_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f63_crdt_tenant_ses ON website_builder_f63_crdt_ops (tenant_id, session_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f64_admin_queries (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -132,8 +145,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f64_admin_queries (
   query_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f64_adm_tenant_drw ON website_builder_f64_admin_queries (tenant_id, drawer_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f65_preview_accesses (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -144,4 +158,5 @@ CREATE TABLE IF NOT EXISTS website_builder_f65_preview_accesses (
   token_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f65_prv_tenant_lnk ON website_builder_f65_preview_accesses (tenant_id, link_id, created_at);

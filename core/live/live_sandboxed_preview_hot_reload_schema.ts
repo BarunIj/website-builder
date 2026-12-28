@@ -24,6 +24,7 @@ export const LiveSandboxPatchSchema = z.object({
   status: z
     .enum([
       "verified_running",
+      "planned",
       "policy_denied",
       "reloading",
       "degraded_fallback",

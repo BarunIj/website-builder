@@ -63,7 +63,7 @@ export class LiveSandboxedPreviewHotReloadService {
       sha256Checksum(`genesis:${params.tenantId}`);
 
     let degraded = false;
-    let status = "verified_running";
+    let status = "planned";
     let evaluation: Record<string, unknown>;
 
     if (this.breaker.isOpen(params.tenantId)) {
@@ -83,7 +83,7 @@ export class LiveSandboxedPreviewHotReloadService {
           prevChainHead,
         );
         this.breaker.recordSuccess(params.tenantId);
-        status = evaluated.allowed ? "verified_running" : "policy_denied";
+        status = evaluated.allowed ? "planned" : "policy_denied";
         evaluation = { ...evaluated };
       } catch {
         this.breaker.recordFailure(params.tenantId);

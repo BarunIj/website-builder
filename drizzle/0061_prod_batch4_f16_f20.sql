@@ -12,9 +12,11 @@ CREATE TABLE IF NOT EXISTS website_builder_api_key_grants_f16 (
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_wb_f16_tenant_idem ON website_builder_api_key_grants_f16 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f16_tenant_updated ON website_builder_api_key_grants_f16 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_storage_partition_catalog_f17 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -27,9 +29,11 @@ CREATE TABLE IF NOT EXISTS website_builder_storage_partition_catalog_f17 (
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_wb_f17_tenant_idem ON website_builder_storage_partition_catalog_f17 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f17_tenant_updated ON website_builder_storage_partition_catalog_f17 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_security_audit_ledger_f18 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -42,9 +46,11 @@ CREATE TABLE IF NOT EXISTS website_builder_security_audit_ledger_f18 (
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_wb_f18_tenant_idem ON website_builder_security_audit_ledger_f18 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f18_tenant_updated ON website_builder_security_audit_ledger_f18 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_onboarding_progress_f19 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -57,9 +63,11 @@ CREATE TABLE IF NOT EXISTS website_builder_onboarding_progress_f19 (
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_wb_f19_tenant_idem ON website_builder_onboarding_progress_f19 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f19_tenant_updated ON website_builder_onboarding_progress_f19 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_billing_entitlements_f20 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -72,9 +80,11 @@ CREATE TABLE IF NOT EXISTS website_builder_billing_entitlements_f20 (
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_wb_f20_tenant_idem ON website_builder_billing_entitlements_f20 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f20_tenant_updated ON website_builder_billing_entitlements_f20 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f17_backup_snapshots (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -88,8 +98,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f17_backup_snapshots (
   status TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f17_snap_tenant_part ON website_builder_f17_backup_snapshots (tenant_id, partition_name);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f18_vault_envelopes (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -103,8 +114,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f18_vault_envelopes (
   created_at INTEGER NOT NULL,
   revoked_at INTEGER
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f18_vault_tenant_key ON website_builder_f18_vault_envelopes (tenant_id, vault_key_id);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f20_usage_meters (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -115,5 +127,7 @@ CREATE TABLE IF NOT EXISTS website_builder_f20_usage_meters (
   idempotency_key TEXT NOT NULL,
   recorded_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_wb_f20_meter_idem ON website_builder_f20_usage_meters (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f20_meter_tenant_window ON website_builder_f20_usage_meters (tenant_id, metric_name, window_key);

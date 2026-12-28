@@ -13,11 +13,13 @@ CREATE TABLE IF NOT EXISTS website_builder_screenshot_clone_f76 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f76_tenant_idem
   ON website_builder_screenshot_clone_f76 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f76_tenant_updated
   ON website_builder_screenshot_clone_f76 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_expo_mobile_export_f77 (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -30,11 +32,13 @@ CREATE TABLE IF NOT EXISTS website_builder_expo_mobile_export_f77 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f77_tenant_idem
   ON website_builder_expo_mobile_export_f77 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f77_tenant_updated
   ON website_builder_expo_mobile_export_f77 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_org_pattern_memory_f78 (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -47,11 +51,13 @@ CREATE TABLE IF NOT EXISTS website_builder_org_pattern_memory_f78 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f78_tenant_idem
   ON website_builder_org_pattern_memory_f78 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f78_tenant_updated
   ON website_builder_org_pattern_memory_f78 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_model_license_audit_f79 (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -64,11 +70,13 @@ CREATE TABLE IF NOT EXISTS website_builder_model_license_audit_f79 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f79_tenant_idem
   ON website_builder_model_license_audit_f79 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f79_tenant_updated
   ON website_builder_model_license_audit_f79 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_autonomous_nl_exec_f80 (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -81,11 +89,13 @@ CREATE TABLE IF NOT EXISTS website_builder_autonomous_nl_exec_f80 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f80_tenant_idem
   ON website_builder_autonomous_nl_exec_f80 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f80_tenant_updated
   ON website_builder_autonomous_nl_exec_f80 (tenant_id, updated_at);
-
+--> statement-breakpoint
 -- Immutable Domain Ledger Tables (Batch 16)
 
 CREATE TABLE IF NOT EXISTS website_builder_f76_clone_runs (
@@ -99,9 +109,10 @@ CREATE TABLE IF NOT EXISTS website_builder_f76_clone_runs (
   output_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f76_runs_tenant_cfg
   ON website_builder_f76_clone_runs (tenant_id, config_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f77_expo_exports (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -113,9 +124,10 @@ CREATE TABLE IF NOT EXISTS website_builder_f77_expo_exports (
   bundle_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f77_exp_tenant_cfg
   ON website_builder_f77_expo_exports (tenant_id, config_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f78_memory_entries (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -127,9 +139,10 @@ CREATE TABLE IF NOT EXISTS website_builder_f78_memory_entries (
   entry_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f78_mem_tenant_id
   ON website_builder_f78_memory_entries (tenant_id, memory_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f79_license_audits (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -142,9 +155,10 @@ CREATE TABLE IF NOT EXISTS website_builder_f79_license_audits (
   audit_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f79_aud_tenant_reg
   ON website_builder_f79_license_audits (tenant_id, registry_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f80_execution_runs (
   id TEXT PRIMARY KEY,
   tenant_id TEXT NOT NULL,
@@ -157,5 +171,6 @@ CREATE TABLE IF NOT EXISTS website_builder_f80_execution_runs (
   run_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f80_exec_tenant_pipe
   ON website_builder_f80_execution_runs (tenant_id, pipeline_id, created_at);
