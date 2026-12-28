@@ -13,9 +13,11 @@ CREATE TABLE IF NOT EXISTS website_builder_github_pr_sync_f66 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f66_tenant_idem ON website_builder_github_pr_sync_f66 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f66_tenant_updated ON website_builder_github_pr_sync_f66 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_swarm_escalation_f67 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -28,9 +30,11 @@ CREATE TABLE IF NOT EXISTS website_builder_swarm_escalation_f67 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f67_tenant_idem ON website_builder_swarm_escalation_f67 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f67_tenant_updated ON website_builder_swarm_escalation_f67 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_sovereign_deployer_f68 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -43,9 +47,11 @@ CREATE TABLE IF NOT EXISTS website_builder_sovereign_deployer_f68 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f68_tenant_idem ON website_builder_sovereign_deployer_f68 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f68_tenant_updated ON website_builder_sovereign_deployer_f68 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_custom_domain_f69 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -58,9 +64,11 @@ CREATE TABLE IF NOT EXISTS website_builder_custom_domain_f69 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f69_tenant_idem ON website_builder_custom_domain_f69 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f69_tenant_updated ON website_builder_custom_domain_f69 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_docker_k8s_export_f70 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -73,9 +81,11 @@ CREATE TABLE IF NOT EXISTS website_builder_docker_k8s_export_f70 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f70_tenant_idem ON website_builder_docker_k8s_export_f70 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f70_tenant_updated ON website_builder_docker_k8s_export_f70 (tenant_id, updated_at);
-
+--> statement-breakpoint
 -- Immutable ledger tables
 
 CREATE TABLE IF NOT EXISTS website_builder_f66_pr_sync_runs (
@@ -89,8 +99,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f66_pr_sync_runs (
   diff_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f66_pr_tenant_sync ON website_builder_f66_pr_sync_runs (tenant_id, sync_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f67_escalation_handoffs (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -102,8 +113,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f67_escalation_handoffs (
   bundle_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f67_esc_tenant_esc ON website_builder_f67_escalation_handoffs (tenant_id, escalation_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f68_deploy_runs (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -115,8 +127,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f68_deploy_runs (
   deploy_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f68_dep_tenant_dep ON website_builder_f68_deploy_runs (tenant_id, deployer_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f69_domain_verifications (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -128,8 +141,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f69_domain_verifications (
   verify_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f69_dom_tenant_dom ON website_builder_f69_domain_verifications (tenant_id, domain_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f70_export_bundles (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -141,4 +155,5 @@ CREATE TABLE IF NOT EXISTS website_builder_f70_export_bundles (
   bundle_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f70_exp_tenant_exp ON website_builder_f70_export_bundles (tenant_id, export_id, created_at);

@@ -19,10 +19,12 @@ export const R38AiRouterDlpStatusSchema = z.enum([
 
 export const OpenAiChatRoleSchema = z.enum(["system", "user", "assistant"]);
 
-export const OpenAiChatMessageSchema = z.object({
-  role: OpenAiChatRoleSchema,
-  content: z.string().min(1).max(32_000),
-});
+export const OpenAiChatMessageSchema = z
+  .object({
+    role: OpenAiChatRoleSchema,
+    content: z.string().min(1).max(32_000),
+  })
+  .strict();
 
 export const R38AiRouterDlpCreateSchema = z
   .object({
@@ -38,6 +40,7 @@ export const R38AiRouterDlpCreateSchema = z
     latencyWeight: z.number().min(0).max(1).default(0.15),
     simulateDegraded: z.boolean().optional(),
   })
+  .strict()
   .refine(
     (data) =>
       (typeof data.prompt === "string" && data.prompt.trim().length > 0) ||
