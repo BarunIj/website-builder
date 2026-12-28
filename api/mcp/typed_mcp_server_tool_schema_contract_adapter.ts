@@ -448,7 +448,7 @@ export function validateJsonSchemaArguments(
  * must pause in pending_approval before execution.
  */
 export function requiresHitlApproval(tool: McpToolDefinition): boolean {
-  return tool.requiresApproval === true || tool.riskLevel === "privileged";
+  return tool.requiresApproval === true || tool.riskLevel !== "read_only";
 }
 
 export function determineInitialStatus(

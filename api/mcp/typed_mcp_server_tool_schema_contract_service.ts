@@ -328,6 +328,17 @@ export class TypedMcpServerToolSchemaContractService {
       nowMs: now,
     });
 
+    if (updated)
+      this.usageLedger.record({
+        tenantId: params.tenantId,
+        actorId: params.actorId,
+        featureId: R36_F12_FEATURE_ID,
+        operation: "mcp.invoke.update",
+        units: 1,
+        latencyMs: 0,
+        statusCode: 200,
+        nowMs: now,
+      });
     return updated ? toRecord(updated, event) : null;
   }
 
