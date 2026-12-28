@@ -1,3 +1,4 @@
+import { localSource, sourceFile } from "./workspace_adapter";
 import {
   sha256Checksum,
   validateDagKahn,
@@ -6,7 +7,7 @@ import type { LocalFirstCodegenCreateInput } from "./local_first_full_stack_ai_a
 
 export interface CodegenCompilationArtifact {
   executionOrder: string[];
-  generatedFiles: Array<{ path: string; contentHash: string }>;
+  generatedFiles: Array<{ path: string; source: string; contentHash: string }>;
   deterministicFallback: boolean;
   pipelineDigest: string;
 }
@@ -15,9 +16,7 @@ export interface LocalFirstCodegenAdapter {
   compile(input: LocalFirstCodegenCreateInput): CodegenCompilationArtifact;
 }
 
-export class DefaultLocalFirstCodegenAdapter
-  implements LocalFirstCodegenAdapter
-{
+export class DefaultLocalFirstCodegenAdapter implements LocalFirstCodegenAdapter {
   compile(input: LocalFirstCodegenCreateInput): CodegenCompilationArtifact {
     const dag = validateDagKahn(input.tasks);
     if (!dag.valid) {
@@ -34,16 +33,10 @@ export class DefaultLocalFirstCodegenAdapter
     const byId = new Map(input.tasks.map((t) => [t.id, t]));
     const generatedFiles = dag.order.map((taskId) => {
       const task = byId.get(taskId)!;
-      return {
-        path: task.targetPath,
-        contentHash: sha256Checksum({
-          appName: input.appName,
-          framework: input.framework,
-          taskId,
-          targetPath: task.targetPath,
-          promptDigest: sha256Checksum(input.prompt),
-        }),
-      };
+      return sourceFile(
+        task.targetPath,
+        task.source ?? localSource(input, task.targetPath),
+      );
     });
 
     return {

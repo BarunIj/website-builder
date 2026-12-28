@@ -164,7 +164,9 @@ export class CoolifyDeployRegistry {
 
   /** Abandons every running deployment; the apps themselves survive. */
   cancelAll(): void {
-    for (const appId of [...this.machines.keys()]) this.cancelDeploy(appId);
+    // Cancellation can notify listeners that start new deployments. Snapshot the keys first.
+    const pending = Array.from(this.machines.keys());
+    for (const appId of pending) this.cancelDeploy(appId);
   }
 
   /**

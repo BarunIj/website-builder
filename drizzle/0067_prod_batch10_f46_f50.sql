@@ -13,9 +13,11 @@ CREATE TABLE IF NOT EXISTS website_builder_smart_repo_map_pruner_f46 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f46_tenant_idem ON website_builder_smart_repo_map_pruner_f46 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f46_tenant_updated ON website_builder_smart_repo_map_pruner_f46 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_git_checkpoint_timetravel_f47 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -28,9 +30,11 @@ CREATE TABLE IF NOT EXISTS website_builder_git_checkpoint_timetravel_f47 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f47_tenant_idem ON website_builder_git_checkpoint_timetravel_f47 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f47_tenant_updated ON website_builder_git_checkpoint_timetravel_f47 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_speculative_ui_racing_f48 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -43,9 +47,11 @@ CREATE TABLE IF NOT EXISTS website_builder_speculative_ui_racing_f48 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f48_tenant_idem ON website_builder_speculative_ui_racing_f48 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f48_tenant_updated ON website_builder_speculative_ui_racing_f48 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_pglite_schema_migrator_f49 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -58,9 +64,11 @@ CREATE TABLE IF NOT EXISTS website_builder_pglite_schema_migrator_f49 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f49_tenant_idem ON website_builder_pglite_schema_migrator_f49 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f49_tenant_updated ON website_builder_pglite_schema_migrator_f49 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_auth_rbac_stripe_scaffold_f50 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -73,9 +81,11 @@ CREATE TABLE IF NOT EXISTS website_builder_auth_rbac_stripe_scaffold_f50 (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uq_wb_f50_tenant_idem ON website_builder_auth_rbac_stripe_scaffold_f50 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f50_tenant_updated ON website_builder_auth_rbac_stripe_scaffold_f50 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f46_context_packs (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -90,8 +100,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f46_context_packs (
   pack_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f46_pack_tenant_map ON website_builder_f46_context_packs (tenant_id, repo_map_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f47_checkpoint_snapshots (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -106,8 +117,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f47_checkpoint_snapshots (
   restore_latency_ms INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f47_snap_tenant_tl ON website_builder_f47_checkpoint_snapshots (tenant_id, timeline_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f48_variant_races (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -121,8 +133,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f48_variant_races (
   race_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f48_race_tenant_racer ON website_builder_f48_variant_races (tenant_id, racer_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f49_schema_migrations (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -135,8 +148,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f49_schema_migrations (
   latency_ms INTEGER NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f49_mig_tenant_des ON website_builder_f49_schema_migrations (tenant_id, designer_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f50_scaffold_runs (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -150,4 +164,5 @@ CREATE TABLE IF NOT EXISTS website_builder_f50_scaffold_runs (
   manifest_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f50_run_tenant_pack ON website_builder_f50_scaffold_runs (tenant_id, pack_id, created_at);

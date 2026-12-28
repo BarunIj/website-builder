@@ -1,10 +1,13 @@
 import { z } from "zod";
 
-export const DagTaskSchema = z.object({
-  id: z.string().min(1).max(128),
-  dependsOn: z.array(z.string().min(1).max(128)).default([]),
-  targetPath: z.string().min(1).max(512),
-});
+export const DagTaskSchema = z
+  .object({
+    id: z.string().min(1).max(128),
+    dependsOn: z.array(z.string().min(1).max(128)).default([]),
+    targetPath: z.string().min(1).max(256),
+    source: z.string().min(1).max(65536).optional(),
+  })
+  .strict();
 
 export const LocalFirstCodegenCreateSchema = z.object({
   appName: z.string().min(1).max(128),
