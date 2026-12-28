@@ -1,4 +1,5 @@
 import * as React from "react";
+import { FeaturePanel } from "./feature-panel";
 
 export type Batch1FeatureKey =
   | "f01"
@@ -152,7 +153,7 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
       provider: "supabase",
       authStrategy: "oauth_pkce",
       enableRls: true,
-      connectionUri: "postgres://user:pass@db.example.com:5432/app",
+      connectionUri: "secret://workspace",
       tables: ["users", "projects"],
     }),
   },
@@ -348,35 +349,11 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
     endpoint:
       "/api/v2/website_builder/automated-contract-load-regression-ci-suite",
     defaultPayload: () => ({
-      suiteName: "nightly-contract-suite",
-      baselineContract: [
-        {
-          method: "GET",
-          path: "/api/v2/projects",
-          requiredFields: ["id"],
-          fieldTypes: { id: "string" },
-        },
-      ],
-      candidateContract: [
-        {
-          method: "GET",
-          path: "/api/v2/projects",
-          requiredFields: ["id"],
-          fieldTypes: { id: "string", name: "string" },
-        },
-      ],
-      idorProbes: [
-        {
-          actorTenantId: "tenant_alpha",
-          resourceTenantId: "tenant_beta",
-          expectedStatus: 403,
-          observedStatus: 403,
-        },
-      ],
-      loadSamples: [
-        { endpoint: "/api/v2/projects", latencyMs: 18, statusCode: 200 },
-      ],
-      pipelineDurationMs: 42000,
+      suiteName: "",
+      baselineContract: [],
+      candidateContract: [],
+      idorProbes: [],
+      loadSamples: [],
     }),
   },
   {
@@ -1226,21 +1203,29 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
 ];
 
 export interface ProdControlPlanePageProps {
+  availableFeatures?: readonly Batch1FeatureKey[];
+  onlyFeature?: Batch1FeatureKey;
   apiBaseUrl?: string;
   initialApiKey?: string;
   fetchImpl?: typeof fetch;
 }
 
 export function ProdControlPlanePage({
+  availableFeatures,
+  onlyFeature,
   apiBaseUrl = "",
   initialApiKey = "",
   fetchImpl = globalThis.fetch,
 }: ProdControlPlanePageProps) {
   const [selectedFeature, setSelectedFeature] =
-    React.useState<Batch1FeatureKey>("f01");
+    React.useState<Batch1FeatureKey>(
+      onlyFeature ?? availableFeatures?.[0] ?? "f01",
+    );
+  const [evidence, setEvidence] = React.useState("");
   const [apiKey, setApiKey] = React.useState<string>(initialApiKey);
-  const [idempotencyKey, setIdempotencyKey] =
-    React.useState<string>("idem-ui-1");
+  const [idempotencyKey, setIdempotencyKey] = React.useState<string>(
+    onlyFeature === "f15" ? crypto.randomUUID() : "idem-ui-1",
+  );
   const [records, setRecords] = React.useState<ProdRecordView[]>([]);
   const [loading, setLoading] = React.useState<boolean>(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -1292,6 +1277,13 @@ export function ProdControlPlanePage({
     }
   }, [apiBaseUrl, buildHeaders, fetchImpl, meta.endpoint]);
 
+  const readEvidence = () => {
+    const value: unknown = JSON.parse(evidence);
+    if (!value || typeof value !== "object" || Array.isArray(value))
+      throw new Error("Enter a report object");
+    return value as Record<string, unknown>;
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -1301,7 +1293,9 @@ export function ProdControlPlanePage({
       const res = await fetchImpl(`${apiBaseUrl}${meta.endpoint}`, {
         method: "POST",
         headers: buildHeaders({ "Idempotency-Key": idempotencyKey }),
-        body: JSON.stringify(meta.defaultPayload()),
+        body: JSON.stringify(
+          selectedFeature === "f15" ? readEvidence() : meta.defaultPayload(),
+        ),
       });
       const json = (await res.json()) as {
         record?: ProdRecordView;
@@ -1311,6 +1305,11 @@ export function ProdControlPlanePage({
       if (!res.ok) {
         setError(json.error?.message ?? `Create failed (${res.status})`);
         return;
+      }
+      if (selectedFeature === "f15") {
+        setDomainActionResult(
+          JSON.stringify(json, null, selectedFeature === "f15" ? 2 : undefined),
+        );
       }
       setStatusBanner(
         json.degraded
@@ -1354,13 +1353,18 @@ export function ProdControlPlanePage({
     try {
       const res = await fetchImpl(`${apiBaseUrl}${meta.endpoint}/${rec.id}`, {
         method: "DELETE",
-        headers: buildHeaders(),
+        headers: buildHeaders(
+          selectedFeature === "f15"
+            ? { "If-Match": '"' + rec.version + '"' }
+            : undefined,
+        ),
       });
       if (!res.ok) {
         const json = (await res.json()) as { error?: { message?: string } };
         setError(json.error?.message ?? `Delete failed (${res.status})`);
         return;
       }
+      setDomainActionResult(null);
       setStatusBanner(`Deleted ${rec.id}`);
       await refreshRecords();
     } catch (err) {
@@ -1392,7 +1396,9 @@ export function ProdControlPlanePage({
         setError(json.error?.message ?? `${label} failed (${res.status})`);
         return;
       }
-      setDomainActionResult(JSON.stringify(json));
+      setDomainActionResult(
+        JSON.stringify(json, null, selectedFeature === "f15" ? 2 : undefined),
+      );
       setStatusBanner(`${meta.code}: ${label} succeeded`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Network error");
@@ -1408,23 +1414,36 @@ export function ProdControlPlanePage({
     >
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold">
-          Website Builder Production Control Plane (R36-F01–F80)
+          {onlyFeature === "f15"
+            ? "Contract and load reports"
+            : "Website Builder Production Control Plane (R36-F01–F80)"}
         </h1>
         <p className="text-sm text-muted-foreground">
-          Authenticated CRUD operations backed by Drizzle SQLite and fail-closed
-          RBAC.
+          {onlyFeature === "f15"
+            ? "Review recorded checks for your workspace. Import only measurements from a trusted test run."
+            : "Authenticated CRUD operations backed by Drizzle SQLite and fail-closed RBAC."}
         </p>
       </header>
 
       <div className="flex flex-wrap gap-2" role="tablist">
-        {BATCH1_ENDPOINTS.map((item) => (
+        {BATCH1_ENDPOINTS.filter(
+          (item) =>
+            (!onlyFeature || item.key === onlyFeature) &&
+            (!availableFeatures || availableFeatures.includes(item.key)),
+        ).map((item) => (
           <button
             key={item.key}
             type="button"
             role="tab"
+            disabled={loading}
             aria-selected={selectedFeature === item.key}
             onClick={() => {
               setSelectedFeature(item.key);
+              if (item.key === "f15") setIdempotencyKey(crypto.randomUUID());
+              setRecords([]);
+              setError(null);
+              setStatusBanner(null);
+              setEvidence("");
               setDomainActionResult(null);
             }}
             className="px-3 py-1.5 rounded border text-sm"
@@ -1434,294 +1453,347 @@ export function ProdControlPlanePage({
         ))}
       </div>
 
-      <form onSubmit={handleCreate} className="grid gap-3 md:grid-cols-3">
-        <label className="flex flex-col text-sm gap-1">
-          <span>API Key</span>
-          <input
-            type="password"
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-            placeholder="wb_live_..."
-            className="border rounded px-2 py-1"
-          />
-        </label>
-        <label className="flex flex-col text-sm gap-1">
-          <span>Idempotency Key</span>
-          <input
-            type="text"
-            value={idempotencyKey}
-            onChange={(e) => setIdempotencyKey(e.target.value)}
-            className="border rounded px-2 py-1"
-          />
-        </label>
-        <div className="flex items-end gap-2 flex-wrap">
-          <button
-            type="submit"
-            disabled={loading}
-            className="px-4 py-1.5 rounded border font-medium"
-          >
-            {loading ? "Working..." : `Create ${meta.code}`}
-          </button>
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => void refreshRecords()}
-            className="px-3 py-1.5 rounded border"
-          >
-            Refresh
-          </button>
-          {selectedFeature === "f07" && (
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() =>
-                void runDomainAction(
-                  "Process Durable Queue",
-                  "/queue/process",
-                  { limit: 10 },
-                )
-              }
-              className="px-3 py-1.5 rounded border text-sm"
-            >
-              Process Durable Queue
-            </button>
-          )}
-          {selectedFeature === "f09" && (
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() =>
-                void runDomainAction(
-                  "Replay Transactional Outbox",
-                  "/outbox/replay",
-                  { limit: 25 },
-                )
-              }
-              className="px-3 py-1.5 rounded border text-sm"
-            >
-              Replay Transactional Outbox
-            </button>
-          )}
-          {selectedFeature === "f10" && (
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() =>
-                void runDomainAction(
-                  "Test OpenAI Router",
-                  "/v1/chat/completions",
-                  meta.defaultPayload(),
-                  { "Idempotency-Key": `${idempotencyKey}-openai` },
-                )
-              }
-              className="px-3 py-1.5 rounded border text-sm"
-            >
-              Test OpenAI Router
-            </button>
-          )}
-          {selectedFeature === "f11" && (
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() =>
-                void runDomainAction("Sample Telemetry", "/sample", {
-                  p95ThresholdMs: 250,
-                  costAnomalyThresholdUsd: 0.25,
-                  headSampleRate: 0.1,
-                  spans: [
-                    {
-                      traceId: "trace-ui-sample-1",
-                      spanId: "sp-1",
-                      operation: "POST /deploy",
-                      statusCode: 500,
-                      latencyMs: 300,
-                      costUsd: 0.02,
-                      error: true,
-                    },
-                  ],
-                })
-              }
-              className="px-3 py-1.5 rounded border text-sm"
-            >
-              Sample Telemetry
-            </button>
-          )}
-          {selectedFeature === "f13" && (
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() =>
-                void runDomainAction("Poll Workflow Outbox", "/outbox/poll", {
-                  limit: 25,
-                })
-              }
-              className="px-3 py-1.5 rounded border text-sm"
-            >
-              Poll Workflow Outbox
-            </button>
-          )}
-          {selectedFeature === "f14" && (
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() =>
-                void runDomainAction("Hybrid Search", "/search", {
-                  query: "Cloudflare edge deployment",
-                  topK: 5,
-                })
-              }
-              className="px-3 py-1.5 rounded border text-sm"
-            >
-              Hybrid Search
-            </button>
-          )}
-          {selectedFeature === "f15" && (
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() =>
-                void runDomainAction("Check Schema Drift", "/schema-drift", {
-                  baselineContract: [
-                    {
-                      method: "GET",
-                      path: "/api/v2/projects",
-                      requiredFields: ["id"],
-                      fieldTypes: { id: "string" },
-                    },
-                  ],
-                  candidateContract: [
-                    {
-                      method: "GET",
-                      path: "/api/v2/projects",
-                      requiredFields: ["id"],
-                      fieldTypes: { id: "string" },
-                    },
-                  ],
-                })
-              }
-              className="px-3 py-1.5 rounded border text-sm"
-            >
-              Check Schema Drift
-            </button>
-          )}
-        </div>
-      </form>
-
-      {error && (
-        <div role="alert" className="p-3 rounded border text-red-700 text-sm">
-          {error}
-        </div>
-      )}
-
-      {statusBanner && (
-        <div
-          role="status"
-          className="p-3 rounded border text-green-700 text-sm"
-        >
-          {statusBanner}
-        </div>
-      )}
-
-      {domainActionResult && (
-        <pre
-          data-testid="domain-action-result"
-          className="p-3 rounded border text-xs font-mono overflow-x-auto"
-        >
-          {domainActionResult}
-        </pre>
-      )}
-
-      {loading && records.length === 0 ? (
-        <p className="text-sm">Loading {meta.code} records...</p>
-      ) : records.length === 0 ? (
-        <p className="text-sm">
-          No active {meta.code} records yet. Create one above to begin.
-        </p>
+      {availableFeatures && selectedFeature !== "f15" ? (
+        <FeaturePanel
+          key={selectedFeature}
+          feature={meta}
+          base={apiBaseUrl}
+          send={fetchImpl}
+          initialKey={initialApiKey}
+        />
       ) : (
-        <ul className="space-y-2">
-          {records.map((rec) => (
-            <li
-              key={rec.id}
-              className="p-3 rounded border flex items-center justify-between gap-4"
+        <>
+          <form onSubmit={handleCreate} className="grid gap-3 md:grid-cols-3">
+            <label className="flex flex-col text-sm gap-1">
+              <span>API Key</span>
+              <input
+                type="password"
+                value={apiKey}
+                autoComplete="off"
+                disabled={loading}
+                onChange={(e) => {
+                  setApiKey(e.target.value);
+                  setError(null);
+                  setStatusBanner(null);
+                  setRecords([]);
+                  setDomainActionResult(null);
+                  setEvidence("");
+                }}
+                placeholder="wb_live_..."
+                className="border rounded px-2 py-1"
+              />
+            </label>
+            <label className="flex flex-col text-sm gap-1">
+              <span>Idempotency Key</span>
+              <input
+                type="text"
+                value={idempotencyKey}
+                onChange={(e) => setIdempotencyKey(e.target.value)}
+                className="border rounded px-2 py-1"
+              />
+            </label>
+            {selectedFeature === "f15" && (
+              <label className="md:col-span-3">
+                <span>Report JSON</span>
+                <textarea
+                  rows={9}
+                  disabled={loading}
+                  value={evidence}
+                  placeholder="Paste the suite name, baseline and candidate contracts, tenant probes, load samples and duration."
+                  onChange={(event) => setEvidence(event.target.value)}
+                />
+              </label>
+            )}
+            <div className="flex items-end gap-2 flex-wrap">
+              <button
+                type="submit"
+                disabled={loading}
+                className="px-4 py-1.5 rounded border font-medium"
+              >
+                {loading ? "Working..." : `Create ${meta.code}`}
+              </button>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void refreshRecords()}
+                className="px-3 py-1.5 rounded border"
+              >
+                Refresh
+              </button>
+              {selectedFeature === "f07" && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() =>
+                    void runDomainAction(
+                      "Process Durable Queue",
+                      "/queue/process",
+                      { limit: 10 },
+                    )
+                  }
+                  className="px-3 py-1.5 rounded border text-sm"
+                >
+                  Process Durable Queue
+                </button>
+              )}
+              {selectedFeature === "f09" && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() =>
+                    void runDomainAction(
+                      "Replay Transactional Outbox",
+                      "/outbox/replay",
+                      { limit: 25 },
+                    )
+                  }
+                  className="px-3 py-1.5 rounded border text-sm"
+                >
+                  Replay Transactional Outbox
+                </button>
+              )}
+              {selectedFeature === "f10" && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() =>
+                    void runDomainAction(
+                      "Test OpenAI Router",
+                      "/v1/chat/completions",
+                      meta.defaultPayload(),
+                      { "Idempotency-Key": `${idempotencyKey}-openai` },
+                    )
+                  }
+                  className="px-3 py-1.5 rounded border text-sm"
+                >
+                  Test OpenAI Router
+                </button>
+              )}
+              {selectedFeature === "f11" && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() =>
+                    void runDomainAction("Sample Telemetry", "/sample", {
+                      p95ThresholdMs: 250,
+                      costAnomalyThresholdUsd: 0.25,
+                      headSampleRate: 0.1,
+                      spans: [
+                        {
+                          traceId: "trace-ui-sample-1",
+                          spanId: "sp-1",
+                          operation: "POST /deploy",
+                          statusCode: 500,
+                          latencyMs: 300,
+                          costUsd: 0.02,
+                          error: true,
+                        },
+                      ],
+                    })
+                  }
+                  className="px-3 py-1.5 rounded border text-sm"
+                >
+                  Sample Telemetry
+                </button>
+              )}
+              {selectedFeature === "f13" && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() =>
+                    void runDomainAction(
+                      "Poll Workflow Outbox",
+                      "/outbox/poll",
+                      {
+                        limit: 25,
+                      },
+                    )
+                  }
+                  className="px-3 py-1.5 rounded border text-sm"
+                >
+                  Poll Workflow Outbox
+                </button>
+              )}
+              {selectedFeature === "f14" && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() =>
+                    void runDomainAction("Hybrid Search", "/search", {
+                      query: "Cloudflare edge deployment",
+                      topK: 5,
+                    })
+                  }
+                  className="px-3 py-1.5 rounded border text-sm"
+                >
+                  Hybrid Search
+                </button>
+              )}
+              {selectedFeature === "f15" && (
+                <>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => {
+                      try {
+                        const { baselineContract, candidateContract } =
+                          readEvidence();
+                        void runDomainAction(
+                          "Check Schema Drift",
+                          "/schema-drift",
+                          { baselineContract, candidateContract },
+                        );
+                      } catch {
+                        setError("Enter a valid JSON report first.");
+                      }
+                    }}
+                  >
+                    Check Schema Drift
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => {
+                      setEvidence("");
+                      setIdempotencyKey(crypto.randomUUID());
+                      setDomainActionResult(null);
+                      setStatusBanner(null);
+                      setError(null);
+                    }}
+                  >
+                    New report
+                  </button>
+                </>
+              )}
+            </div>
+          </form>
+
+          {error && (
+            <div
+              role="alert"
+              className="p-3 rounded border text-red-700 text-sm"
             >
-              <div className="text-sm">
-                <div className="font-mono font-medium">{rec.id}</div>
-                <div>
-                  Status: <strong>{rec.status}</strong> | Version:{" "}
-                  <strong>v{rec.version}</strong>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                {selectedFeature === "f06" && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void runDomainAction("Rollback", `/${rec.id}/rollback`, {
-                        expectedVersion: rec.version,
-                        rollbackToSha: "d99b775",
-                        reason: "UI rollback",
-                      })
-                    }
-                    className="px-2 py-1 rounded border text-xs"
-                  >
-                    Rollback
-                  </button>
-                )}
-                {selectedFeature === "f08" && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void runDomainAction(
-                        "Run Isolate",
-                        `/${rec.id}/execute`,
-                        {
-                          props: { title: "Preview" },
-                          targetAbi: "v2",
-                        },
-                      )
-                    }
-                    className="px-2 py-1 rounded border text-xs"
-                  >
-                    Run Isolate
-                  </button>
-                )}
-                {selectedFeature === "f12" && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void runDomainAction(
-                        "Approve MCP",
-                        `/${rec.id}/approve`,
-                        {
-                          expectedVersion: rec.version,
-                          decision: "approve",
-                          reason: "UI approval",
-                        },
-                      )
-                    }
-                    className="px-2 py-1 rounded border text-xs"
-                  >
-                    Approve MCP
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => void handleAdvanceVersion(rec)}
-                  className="px-2 py-1 rounded border text-xs"
+              {error}
+            </div>
+          )}
+
+          {statusBanner && (
+            <div
+              role="status"
+              className="p-3 rounded border text-green-700 text-sm"
+            >
+              {statusBanner}
+            </div>
+          )}
+
+          {domainActionResult && (
+            <pre
+              data-testid="domain-action-result"
+              className="p-3 rounded border text-xs font-mono overflow-x-auto"
+            >
+              {domainActionResult}
+            </pre>
+          )}
+
+          {loading && records.length === 0 ? (
+            <p className="text-sm">Loading {meta.code} records...</p>
+          ) : records.length === 0 ? (
+            <p className="text-sm">
+              No active {meta.code} records yet. Create one above to begin.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {records.map((rec) => (
+                <li
+                  key={rec.id}
+                  className="p-3 rounded border flex items-center justify-between gap-4"
                 >
-                  Update
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleDelete(rec)}
-                  className="px-2 py-1 rounded border text-xs"
-                >
-                  Delete
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
+                  <div className="text-sm">
+                    <div className="font-mono font-medium">{rec.id}</div>
+                    <div>
+                      Status: <strong>{rec.status}</strong> | Version:{" "}
+                      <strong>v{rec.version}</strong>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    {selectedFeature === "f06" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void runDomainAction(
+                            "Rollback",
+                            `/${rec.id}/rollback`,
+                            {
+                              expectedVersion: rec.version,
+                              rollbackToSha: "d99b775",
+                              reason: "UI rollback",
+                            },
+                          )
+                        }
+                        className="px-2 py-1 rounded border text-xs"
+                      >
+                        Rollback
+                      </button>
+                    )}
+                    {selectedFeature === "f08" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void runDomainAction(
+                            "Run Isolate",
+                            `/${rec.id}/execute`,
+                            {
+                              props: { title: "Preview" },
+                              targetAbi: "v2",
+                            },
+                          )
+                        }
+                        className="px-2 py-1 rounded border text-xs"
+                      >
+                        Run Isolate
+                      </button>
+                    )}
+                    {selectedFeature === "f12" && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void runDomainAction(
+                            "Approve MCP",
+                            `/${rec.id}/approve`,
+                            {
+                              expectedVersion: rec.version,
+                              decision: "approve",
+                              reason: "UI approval",
+                            },
+                          )
+                        }
+                        className="px-2 py-1 rounded border text-xs"
+                      >
+                        Approve MCP
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => void handleAdvanceVersion(rec)}
+                      className="px-2 py-1 rounded border text-xs"
+                    >
+                      Update
+                    </button>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => void handleDelete(rec)}
+                      className="px-2 py-1 rounded border text-xs"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </section>
   );

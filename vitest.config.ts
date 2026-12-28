@@ -52,6 +52,17 @@ export default defineConfig({
       {
         extends: true,
         test: {
+          name: "production",
+          environment: "node",
+          include: [
+            "scripts/ci/**/*.test.ts",
+            "{agents,ai,analytics,api,apps,auth,billing,clone-engine,collab,comms,core,data,db,deploy,enterprise,export,flags,governance,handoff,infra,ingest,integrations,mcp,memory,mobile,observability,packages/platform-adapter,planning,plugins,preview,qa,runtime,sdk,search,security,supply-chain,telemetry,tests,ux,voice}/**/*.test.{ts,tsx}",
+          ],
+        },
+      },
+      {
+        extends: true,
+        test: {
           name: "unit",
           environment: "happy-dom",
           include: ["src/**/*.{test,spec}.{ts,tsx}"],

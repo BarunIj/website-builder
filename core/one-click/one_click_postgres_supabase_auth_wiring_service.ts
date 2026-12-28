@@ -115,13 +115,13 @@ export class OneClickPostgresSupabaseAuthWiringService {
     this.breaker = options.breaker ?? new TenantCircuitBreaker();
   }
 
-  async create(params: {
+  create(params: {
     tenantId: string;
     actorId: string;
     idempotencyKey: string;
     input: unknown;
     nowMs?: number;
-  }): Promise<OneClickWiringMutationResult> {
+  }): OneClickWiringMutationResult {
     const startedMs = Date.now();
     const parsed = OneClickWiringCreateSchema.parse(params.input);
 
@@ -171,12 +171,12 @@ export class OneClickPostgresSupabaseAuthWiringService {
       status = "degraded_fallback";
     } else {
       try {
-        plan = await this.adapter.planAndWire({
+        plan = this.adapter.planAndWire({
           tenantId: params.tenantId,
           input: parsed,
         });
         this.breaker.recordSuccess(params.tenantId);
-        status = "wired";
+        status = "planned";
       } catch (err) {
         if (err instanceof WiringEncryptionKeyError) {
           this.usageLedger.record({

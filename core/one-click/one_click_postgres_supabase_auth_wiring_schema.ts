@@ -29,7 +29,7 @@ export const OneClickWiringCreateSchema = z.object({
   provider: OneClickWiringProviderSchema,
   authStrategy: OneClickWiringAuthStrategySchema,
   enableRls: z.boolean().default(true),
-  connectionUri: z.string().min(10).max(1024),
+  connectionUri: z.literal("secret://workspace"),
   webhookUrl: z.string().url().optional(),
   tables: z.array(z.string().min(1)).min(1).max(50),
   simulateDegraded: z.boolean().optional(),

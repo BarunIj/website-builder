@@ -80,9 +80,7 @@ export interface OneClickWiringAdapterRequest {
 }
 
 export interface OneClickWiringAdapter {
-  planAndWire(
-    request: OneClickWiringAdapterRequest,
-  ): Promise<OneClickWiringPlan>;
+  planAndWire(request: OneClickWiringAdapterRequest): OneClickWiringPlan;
   buildFallbackPlan(request: OneClickWiringAdapterRequest): OneClickWiringPlan;
 }
 
@@ -300,9 +298,7 @@ export class DefaultOneClickWiringAdapter implements OneClickWiringAdapter {
     };
   }
 
-  async planAndWire(
-    request: OneClickWiringAdapterRequest,
-  ): Promise<OneClickWiringPlan> {
+  planAndWire(request: OneClickWiringAdapterRequest): OneClickWiringPlan {
     this.resolveValidatedKey();
     if (request.input.simulateDegraded === true) {
       throw new WiringProviderUnavailableError(
