@@ -44,6 +44,7 @@ const PACKAGED_RENDERER_STATIC_PATHS = new Set([
   "/library/prompts",
   "/library/themes",
   "/plugins",
+  "/prod-control-plane",
   "/settings",
   "/templates",
 ]);

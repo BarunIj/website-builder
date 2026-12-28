@@ -84,9 +84,8 @@ export class StripeUsageMeteringBillingService {
   ) {
     this.usageMeters = opts.usageMeters;
     this.webhookSecret =
-      opts.webhookSecret ??
-      process.env.STRIPE_WEBHOOK_SECRET ??
-      "whsec_test_default_f20";
+      opts.webhookSecret ?? process.env.STRIPE_WEBHOOK_SECRET ?? "";
+    if (!this.webhookSecret) throw Error("Missing billing webhook secret");
     this.breaker = opts.breaker;
   }
 
@@ -98,22 +97,15 @@ export class StripeUsageMeteringBillingService {
     latencyMs: number;
     status: string;
   }): void {
-    const ledger = this.usageLedger as unknown as {
-      record?: (payload: Record<string, unknown>) => unknown;
-    };
-    if (typeof ledger.record === "function") {
-      ledger.record({
-        tenantId: entry.tenantId,
-        actorId: entry.actorId,
-        featureId: F20_FEATURE_ID,
-        contract: F20_CONTRACT,
-        operation: entry.action,
-        statusCode: 200,
-        units: entry.units,
-        latencyMs: entry.latencyMs,
-        status: entry.status,
-      });
-    }
+    this.usageLedger.record({
+      tenantId: entry.tenantId,
+      actorId: entry.actorId,
+      featureId: F20_FEATURE_ID,
+      operation: entry.action,
+      statusCode: 200,
+      units: entry.units,
+      latencyMs: entry.latencyMs,
+    });
   }
 
   create(params: {
@@ -143,12 +135,17 @@ export class StripeUsageMeteringBillingService {
       ? Boolean(recordResult.deduplicated)
       : false;
 
-    const windowRows = this.usageMeters.listByTenantWindow(
-      params.tenantId,
-      parsed.windowKey,
-    );
     const summary = aggregateWindowedUsage({
-      rows: windowRows,
+      rows: [
+        {
+          ...meterRow,
+          quantity: this.usageMeters.sumUsage(
+            params.tenantId,
+            parsed.windowKey,
+            parsed.metricName,
+          ),
+        },
+      ],
       metricName: parsed.metricName,
       includedQuota: parsed.includedQuota,
       overageUnitPriceMicros: parsed.overageUnitPriceMicros,
@@ -237,18 +234,11 @@ export class StripeUsageMeteringBillingService {
     const startedAt = performance.now();
     const parsed = EntitlementCheckInputSchema.parse(params.input);
 
-    const windowRows = this.usageMeters.listByTenantWindow(
+    const currentUnits = this.usageMeters.sumUsage(
       params.tenantId,
       parsed.windowKey,
+      parsed.metricName,
     );
-
-    let currentUnits = 0;
-    for (const r of windowRows) {
-      if (r.metricName === parsed.metricName) {
-        currentUnits += r.quantity;
-      }
-    }
-
     const projectedUnits = currentUnits + parsed.requestedUnits;
     const remainingQuota = Math.max(0, parsed.includedQuota - currentUnits);
     const hardCapExceeded =

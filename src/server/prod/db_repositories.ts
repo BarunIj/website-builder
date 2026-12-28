@@ -39,6 +39,7 @@ export function createProdSqliteDb(dbPath = ":memory:"): ProdDb {
     "drizzle/0071_prod_batch14_f66_f70.sql",
     "drizzle/0072_prod_batch15_f71_f75.sql",
     "drizzle/0073_prod_batch16_f76_f80.sql",
+    "drizzle/0074_stripe_receipts.sql",
   ]) {
     const migrationPath = path.resolve(process.cwd(), file);
     sqlite.exec(fs.readFileSync(migrationPath, "utf8"));
@@ -1276,6 +1277,20 @@ export interface BillingUsageMeterRow {
 export class DrizzleBillingUsageMeterRepository {
   constructor(private readonly db: ProdDb) {}
 
+  sumUsage(tenantId: string, windowKey: string, metricName: string) {
+    const table = schema.websiteBuilderF20UsageMeters;
+    return this.db
+      .select({ units: sql<number>`coalesce(sum(${table.quantity}), 0)` })
+      .from(table)
+      .where(
+        and(
+          eq(table.tenantId, tenantId),
+          eq(table.windowKey, windowKey),
+          eq(table.metricName, metricName),
+        ),
+      )
+      .get()!.units;
+  }
   recordUsage(params: {
     tenantId: string;
     metricName: string;

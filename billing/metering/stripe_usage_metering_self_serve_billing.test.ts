@@ -28,10 +28,7 @@ function createTestHarness(webhookSecret = "whsec_r36_f20_test_secret") {
   );
   const usageLedger = new DrizzleUsageLedgerRepository(db);
   const usageMeters = new DrizzleBillingUsageMeterRepository(db);
-  const breaker = new TenantCircuitBreaker({
-    failureThreshold: 3,
-    cooldownMs: 5_000,
-  });
+  const breaker = new TenantCircuitBreaker(3, 30_000, 5_000);
   const service = new StripeUsageMeteringBillingService(repo, usageLedger, {
     usageMeters,
     webhookSecret,
@@ -419,4 +416,40 @@ describe("R36-F20 Stripe/Usage Metering & Self-Serve Billing", () => {
     expect(sse).toContain(`"featureId":"${F20_FEATURE_ID}"`);
     expect(sse).toContain(`"contract":"${F20_CONTRACT}"`);
   });
+});
+
+it("counts earlier receipts beyond the 500 row list limit without crossing tenants", () => {
+  const { db, service, usageMeters } = createTestHarness();
+  try {
+    const fixture = {
+      tenantId: "one",
+      metricName: "compute",
+      windowKey: "2026-12",
+      quantity: 1,
+      unitPriceMicros: 100,
+    };
+    for (let i = 0; i < 501; i++)
+      usageMeters.recordUsage({ ...fixture, idempotencyKey: "event-" + i });
+    usageMeters.recordUsage({
+      ...fixture,
+      idempotencyKey: "extra",
+      tenantId: "two",
+    });
+    expect(usageMeters.sumUsage("one", "2026-12", "compute")).toBe(501);
+    expect(
+      service.checkEntitlement({
+        tenantId: "one",
+        actorId: "admin",
+        input: {
+          metricName: "compute",
+          windowKey: "2026-12",
+          requestedUnits: 1,
+          includedQuota: 500,
+          hardCap: 501,
+        },
+      }).allowed,
+    ).toBe(false);
+  } finally {
+    db.$client.close();
+  }
 });
