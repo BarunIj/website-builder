@@ -203,6 +203,7 @@
     "@typescript-eslint/eslint-plugin": "^5.62.0",
     "@typescript-eslint/parser": "^5.62.0",
     "@typescript/native-preview": "^7.0.0-dev.20260107.1",
+    "@vitest/coverage-v8": "3.2.4",
     "@vitest/ui": "^3.1.1",
     "babel-plugin-react-compiler": "^1.0.0",
     "cross-env": "^7.0.3",

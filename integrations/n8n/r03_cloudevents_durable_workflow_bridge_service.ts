@@ -123,11 +123,12 @@ export class R03CloudEventsDurableWorkflowBridgeService {
     private readonly usageLedger: DrizzleUsageLedgerRepository,
     options: WorkflowBridgeServiceOptions = {},
   ) {
-    this.signingSecret =
-      options.signingSecret ?? "atelier-r36-f13-default-signing-secret";
+    if (!options.signingSecret)
+      throw new Error("Missing webhook signing secret");
+    this.signingSecret = options.signingSecret;
     this.workflowOutbox = options.workflowOutbox;
     this.breaker =
-      options.breaker ?? new TenantCircuitBreaker(3, 30_000, 30_000);
+      options.breaker ?? new TenantCircuitBreaker(5, 30_000, 15_000);
   }
 
   create(params: {

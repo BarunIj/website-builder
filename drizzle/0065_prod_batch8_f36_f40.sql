@@ -13,9 +13,11 @@ CREATE TABLE IF NOT EXISTS website_builder_regional_shard_directory_f36 (
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_wb_f36_tenant_idem ON website_builder_regional_shard_directory_f36 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f36_tenant_updated ON website_builder_regional_shard_directory_f36 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_ecosystem_federation_links_f37 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -28,9 +30,11 @@ CREATE TABLE IF NOT EXISTS website_builder_ecosystem_federation_links_f37 (
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_wb_f37_tenant_idem ON website_builder_ecosystem_federation_links_f37 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f37_tenant_updated ON website_builder_ecosystem_federation_links_f37 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_web_workspace_sessions_f38 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -43,9 +47,11 @@ CREATE TABLE IF NOT EXISTS website_builder_web_workspace_sessions_f38 (
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_wb_f38_tenant_idem ON website_builder_web_workspace_sessions_f38 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f38_tenant_updated ON website_builder_web_workspace_sessions_f38 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_desktop_sync_state_f39 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -58,9 +64,11 @@ CREATE TABLE IF NOT EXISTS website_builder_desktop_sync_state_f39 (
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_wb_f39_tenant_idem ON website_builder_desktop_sync_state_f39 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f39_tenant_updated ON website_builder_desktop_sync_state_f39 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_platform_integration_bindings_f40 (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -73,9 +81,11 @@ CREATE TABLE IF NOT EXISTS website_builder_platform_integration_bindings_f40 (
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER
 );
+--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_wb_f40_tenant_idem ON website_builder_platform_integration_bindings_f40 (tenant_id, idempotency_key);
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f40_tenant_updated ON website_builder_platform_integration_bindings_f40 (tenant_id, updated_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f36_replication_events (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -87,8 +97,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f36_replication_events (
   payload_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f36_rep_tenant_shard ON website_builder_f36_replication_events(tenant_id, shard_id, created_at);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f37_federation_grants (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -100,8 +111,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f37_federation_grants (
   grant_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f37_grants_tenant_link ON website_builder_f37_federation_grants(tenant_id, link_id);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f39_desktop_conflicts (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -113,8 +125,9 @@ CREATE TABLE IF NOT EXISTS website_builder_f39_desktop_conflicts (
   diff_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f39_conf_tenant_dev ON website_builder_f39_desktop_conflicts(tenant_id, device_id);
-
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS website_builder_f40_platform_events (
   id TEXT PRIMARY KEY NOT NULL,
   tenant_id TEXT NOT NULL,
@@ -126,4 +139,5 @@ CREATE TABLE IF NOT EXISTS website_builder_f40_platform_events (
   event_sha256 TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS idx_wb_f40_ev_tenant_bind ON website_builder_f40_platform_events(tenant_id, binding_id, created_at);
