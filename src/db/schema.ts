@@ -970,7 +970,9 @@ export const mcpServers = sqliteTable(
     envEncrypted: text("env_encrypted"),
     headersEncrypted: text("headers_encrypted"),
     url: text("url"),
-    enabled: integer("enabled", { mode: "boolean" }).notNull().default(sql`0`),
+    enabled: integer("enabled", { mode: "boolean" })
+      .notNull()
+      .default(sql`0`),
     // Whether this server requires OAuth. When true, the MCP manager wires
     // an `OAuthClientProvider` into the streamable HTTP transport so the
     // Vercel `@ai-sdk/mcp` `auth()` flow can drive PKCE + refresh.

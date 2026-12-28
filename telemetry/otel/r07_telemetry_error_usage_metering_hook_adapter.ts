@@ -40,7 +40,7 @@ export interface OtelSloWindowEvaluation {
 function deterministicTraceBucket(traceId: string): number {
   const digest = crypto.createHash("sha256").update(traceId).digest();
   const value = digest.readUInt32BE(0);
-  return value / 0xffffffff;
+  return value / 0x100000000;
 }
 
 function percentile(sorted: readonly number[], p: number): number {
@@ -110,7 +110,11 @@ export function evaluateAdaptiveSampling(params: {
         sampled: true,
         reason: "tail_cost_anomaly",
       });
-    } else if (deterministicTraceBucket(span.traceId) < params.headSampleRate) {
+    } else if (
+      params.headSampleRate === 1 ||
+      (params.headSampleRate > 0 &&
+        deterministicTraceBucket(span.traceId) < params.headSampleRate)
+    ) {
       retainedSpans += 1;
       decisions.push({
         traceId: span.traceId,

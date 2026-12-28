@@ -52,30 +52,9 @@ export class R07TelemetryErrorUsageMeteringService {
       Boolean(params.input.simulateDegraded) ||
       this.breaker.isOpen(params.tenantId);
 
-    const evaluation = degraded
-      ? {
-          contract: F11_CONTRACT,
-          totalSpans: params.input.spans.length,
-          retainedSpans: params.input.spans.filter(
-            (s) => s.error || s.statusCode >= 500,
-          ).length,
-          droppedSpans: 0,
-          errorSpansRetained: params.input.spans.filter(
-            (s) => s.error || s.statusCode >= 500,
-          ).length,
-          highLatencySpansRetained: 0,
-          costAnomalySpansRetained: 0,
-          availability: 1,
-          errorBudgetRemaining: 1,
-          burnRate: 0,
-          p50LatencyMs: 0,
-          p95LatencyMs: 0,
-          p99LatencyMs: 0,
-          totalCostUsd: 0,
-          sloBreached: false,
-          decisions: [],
-        }
-      : evaluateTelemetrySloWindow(params.input);
+    // The local reducer works without an exporter. Preserve measured failures
+    // when the provider is unavailable and keep sensitive attributes out of storage.
+    const evaluation = evaluateTelemetrySloWindow(params.input);
 
     const status = degraded
       ? "degraded_fallback"
@@ -92,6 +71,7 @@ export class R07TelemetryErrorUsageMeteringService {
         serviceName: params.input.serviceName,
         windowLabel: params.input.windowLabel,
         sloTargetAvailability: params.input.sloTargetAvailability,
+        p95ThresholdMs: params.input.p95ThresholdMs,
         evaluation,
         createdBy: params.actorId,
       },
@@ -181,12 +161,26 @@ export class R07TelemetryErrorUsageMeteringService {
   }): FeatureStateRow | null {
     const existing = this.repo.findById(params.tenantId, params.id);
     if (!existing) return null;
-    const prev = JSON.parse(existing.payloadJson) as Record<string, unknown>;
+    const prev = JSON.parse(existing.payloadJson);
+    let status = params.input.status ?? existing.status;
+    const target = params.input.sloTargetAvailability;
+    if (target !== undefined) {
+      const window = prev.evaluation;
+      const errors = window.errorSpansRetained / window.totalSpans;
+      const rate = errors / Math.max(1e-6, 1 - target);
+      window.errorBudgetRemaining = Number(Math.max(0, 1 - rate).toFixed(4));
+      window.burnRate = Number(rate.toFixed(3));
+      window.sloBreached =
+        window.availability < target ||
+        window.p95LatencyMs > (prev.p95ThresholdMs ?? 250);
+      if (existing.status !== "degraded_fallback")
+        status = window.sloBreached ? "slo_breach" : "healthy";
+    }
     const updated = this.repo.updateWithOptimisticLock({
       tenantId: params.tenantId,
       id: params.id,
       expectedVersion: params.input.expectedVersion,
-      status: params.input.status ?? existing.status,
+      status,
       payload: {
         ...prev,
         ...(params.input.sloTargetAvailability !== undefined
