@@ -167,7 +167,17 @@ jobs:
       - name: Install locked dependencies and bundled tools
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
-          npm rebuild dugite @vscode/ripgrep
+          npm rebuild dugite
+          # Use the same asset as the locked @vscode/ripgrep installer.
+          archive="$RUNNER_TEMP/ripgrep.tgz"
+          curl --fail --location --silent --show-error --max-time 60 --retry 3 \
+            https://github.com/microsoft/ripgrep-prebuilt/releases/download/v15.0.0/ripgrep-v15.0.0-x86_64-unknown-linux-musl.tar.gz \
+            --output "$archive"
+          echo "9dd9306a2c44cdda31e2f4f3cf36f4d7148260d9371683e965d3c8992c205349  $archive" | sha256sum -c -
+          mkdir -p node_modules/@vscode/ripgrep/bin
+          tar -xzf "$archive" -C node_modules/@vscode/ripgrep/bin rg
+          chmod +x node_modules/@vscode/ripgrep/bin/rg
+          node_modules/@vscode/ripgrep/bin/rg --version | grep -F 'ripgrep 15.0.0'
       - name: Package the desktop app without starting it
         run: |
           npm run build
