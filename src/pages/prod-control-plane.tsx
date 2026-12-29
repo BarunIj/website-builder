@@ -467,18 +467,32 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f20",
+    Toolbar: ({ run, disabled }) => (
+      <>
+        <button
+          disabled={disabled}
+          onClick={() => run("POST", "/checkout", undefined, {})}
+        >
+          Upgrade
+        </button>
+        <button
+          disabled={disabled}
+          onClick={() => run("POST", "/portal", undefined, {})}
+        >
+          Manage or cancel
+        </button>
+        <button disabled={disabled} onClick={() => run("GET", "/entitlement")}>
+          Check quota
+        </button>
+      </>
+    ),
     code: "R36-F20",
     label: "Stripe/Usage Metering & Self-Serve Billing",
     endpoint:
       "/api/v2/website_builder/stripe-usage-metering-self-serve-billing",
     defaultPayload: () => ({
-      planTier: "pro",
-      windowKey: "2026-12",
-      metricName: "ai_tokens_1k",
-      usageQuantity: 250,
-      includedQuota: 1000,
-      overageUnitPriceMicros: 2500,
-      hardCap: 5000,
+      windowKey: new Date().toISOString().slice(0, 7),
+      usageQuantity: 1,
     }),
   },
   {
