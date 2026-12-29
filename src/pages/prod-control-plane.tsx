@@ -1,5 +1,5 @@
 import * as React from "react";
-import { FeaturePanel } from "./feature-panel";
+import { FeaturePanel, type FeatureControls } from "./feature-panel";
 
 export type Batch1FeatureKey =
   | "f01"
@@ -93,7 +93,7 @@ export interface ProdRecordView {
   updatedAt: number;
 }
 
-interface FeatureEndpointMeta {
+interface FeatureEndpointMeta extends FeatureControls {
   key: Batch1FeatureKey;
   code: string;
   label: string;
@@ -145,6 +145,19 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f04",
+    RowControls: ({ run, disabled, item }) =>
+      item.status !== "planned" ? null : (
+        <button
+          disabled={disabled}
+          onClick={() =>
+            run("POST", "/" + item.id + "/provision", item, {
+              expectedVersion: item.version,
+            })
+          }
+        >
+          Provision database
+        </button>
+      ),
     code: "R36-F04",
     label: "One-Click Postgres/Supabase/Auth Wiring",
     endpoint: "/api/v2/website_builder/one-click-postgres-supabase-auth-wiring",

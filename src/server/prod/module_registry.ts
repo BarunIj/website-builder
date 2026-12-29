@@ -1,3 +1,5 @@
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { randomUUID } from "node:crypto";
 import {
   createServer,
@@ -23,6 +25,7 @@ export class HttpError extends Error {
   }
 }
 export interface FeatureRequest {
+  signal?: AbortSignal;
   principal: VerifiedPrincipal;
   method: string;
   path: string;
@@ -32,7 +35,7 @@ export interface FeatureRequest {
 }
 export type FeatureResponse =
   | { status: number; body: unknown; stream?: false }
-  | { status: 200; body: string; stream: true };
+  | { status: 200; body: string | AsyncIterable<string>; stream: true };
 export interface FeatureModule {
   prefixes: readonly string[];
   role(method: string): ProdRole;
@@ -166,7 +169,10 @@ export function createFeatureServer(options: {
           method === "POST" || method === "PATCH"
             ? await readJson(req)
             : undefined;
+        const disconnected = new AbortController();
+        res.once("close", () => disconnected.abort());
         const result = await module.handle({
+          signal: disconnected.signal,
           method,
           url,
           body,
@@ -178,9 +184,17 @@ export function createFeatureServer(options: {
           res.writeHead(200, {
             "Content-Type": "text/event-stream; charset=utf-8",
           });
-          res.end(result.body);
+          if (typeof result.body === "string") res.end(result.body);
+          else
+            await pipeline(Readable.from(result.body), res, {
+              signal: disconnected.signal,
+            });
         } else json(result.status, result.body);
       } catch (err) {
+        if (res.headersSent || res.destroyed) {
+          res.destroy();
+          return;
+        }
         if (!req.complete) {
           res.setHeader("Connection", "close");
           req.resume();
