@@ -85,6 +85,8 @@
     "@base-ui/react": "^1.2.0",
     "@biomejs/biome": "^1.9.4",
     "@dyad-sh/supabase-management-js": "file:./vendor/supabase-management-js",
+    "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1",
     "@lexical/react": "^0.33.1",
     "@modelcontextprotocol/sdk": "^1.17.5",
     "@monaco-editor/react": "^4.7.0-rc.0",

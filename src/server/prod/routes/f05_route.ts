@@ -1,3 +1,4 @@
+import { policyFor } from "../../../../core/live/preview_policy";
 import { z } from "zod";
 import { websiteBuilderCoreF05StateF05 as table } from "../../../db/prod_schema";
 import {
@@ -32,10 +33,14 @@ export function createF05Module(
   db: ProdDb,
   pool = new PreviewPool(),
 ): FeatureModule {
+  const policy = policyFor(db);
   const state = new DrizzleFeatureStateRepository(db, table);
   const service = new LiveSandboxedPreviewHotReloadService(
     state,
     new DrizzleUsageLedgerRepository(db),
+    undefined,
+    undefined,
+    policy,
   );
   const mounted = featureHttp({
     db,
@@ -67,7 +72,18 @@ export function createF05Module(
     async handle(req) {
       const { tenantId } = req.principal;
       const match = /^\/([\w-]+)\/(start|reload|stop|events)$/.exec(req.path);
+      if (req.url.search)
+        throw new HttpError(400, "QUERY", "No query parameters");
       if (!match) {
+        if (req.method === "PATCH") {
+          const row = state.findById(tenantId, req.path.slice(1));
+          if (row && !policy.verify(row))
+            throw new HttpError(
+              403,
+              "INVALID_POLICY",
+              "Policy could not be verified",
+            );
+        }
         const result = await mounted.handle(req);
         if (req.method === "DELETE" && result.status === 200)
           pool.stop(sha256Checksum([tenantId, req.path.slice(1)]));
@@ -77,8 +93,14 @@ export function createF05Module(
       const key = sha256Checksum([tenantId, id]);
       const row = state.findById(tenantId, id);
       if (!row) throw new HttpError(404, "NOT_FOUND", "No preview");
-      if (req.url.search)
-        throw new HttpError(400, "QUERY", "No query parameters");
+      if (!policy.verify(row)) {
+        pool.stop(key);
+        throw new HttpError(
+          403,
+          "INVALID_POLICY",
+          "Policy could not be verified",
+        );
+      }
       if (mode === "events" && req.method === "GET")
         return {
           status: 200,

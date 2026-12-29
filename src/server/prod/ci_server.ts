@@ -1,3 +1,4 @@
+import { startPreviewRpc } from "../../../core/live/preview_rpc";
 import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,6 +17,7 @@ const options = z.object({
     .min(1)
     .refine((v) => v !== ":memory:"),
   WEBSITE_BUILDER_AUTH_SECRET: z.string().trim().min(32),
+  PREVIEW_GRPC_PORT: z.coerce.number().int().min(1024).max(65535).optional(),
   PORT: z.coerce.number().int().min(0).max(65535).default(8787),
 });
 
@@ -79,12 +81,18 @@ async function start() {
     auth: { apiKeyRepo, signingSecret: env.WEBSITE_BUILDER_AUTH_SECRET },
     assets,
   });
+  const preview = env.PREVIEW_GRPC_PORT
+    ? await startPreviewRpc(db, env.PREVIEW_GRPC_PORT)
+    : undefined;
   server.listen(env.PORT, "127.0.0.1", () => {
     const address = server.address();
     if (address && typeof address !== "string")
       console.log("http://127.0.0.1:" + address.port + "/prod-control-plane");
   });
-  const stop = () => server.close(() => db.$client.close());
+  const stop = () => {
+    preview?.stop();
+    server.close(() => db.$client.close());
+  };
   process.once("SIGTERM", stop);
   process.once("SIGINT", stop);
 }

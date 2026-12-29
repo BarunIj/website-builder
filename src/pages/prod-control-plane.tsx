@@ -278,6 +278,11 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f10",
+    Toolbar: ({ run, disabled }) => (
+      <button disabled={disabled} onClick={() => run("POST", "/stream")}>
+        Stream completion
+      </button>
+    ),
     code: "R36-F10",
     label: "R38 Unified AI Router & DLP Guardrails",
     endpoint: "/api/v2/website_builder/r38-unified-ai-router-dlp-guardrails",
@@ -316,29 +321,62 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f12",
+    Toolbar: ({ run, disabled }) => (
+      <button disabled={disabled} onClick={() => run("GET", "/tools")}>
+        List tools
+      </button>
+    ),
+    RowControls: ({ run, disabled, item }) =>
+      item.status !== "pending_approval" ? null : (
+        <>
+          {" "}
+          {["approve", "reject"].map((decision) => (
+            <button
+              key={decision}
+              disabled={disabled}
+              onClick={() =>
+                run("POST", "/" + item.id + "/approve", item, {
+                  decision,
+                  expectedVersion: item.version,
+                })
+              }
+            >
+              {decision}
+            </button>
+          ))}{" "}
+        </>
+      ),
     code: "R36-F12",
     label: "Typed MCP Server & Tool-Schema Contract",
     endpoint: "/api/v2/website_builder/typed-mcp-server-tool-schema-contract",
     defaultPayload: () => ({
-      tool: {
-        name: "deploy_preview",
-        description: "Deploy preview environment",
-        riskLevel: "privileged",
-        requiresApproval: true,
-        inputSchema: {
-          type: "object",
-          properties: {
-            projectId: { type: "string", minLength: 1 },
-          },
-          required: ["projectId"],
-          additionalProperties: false,
-        },
-      },
-      arguments: { projectId: "atelier-prod" },
+      name: "add_note",
+      arguments: { text: "Release notes for review" },
     }),
   },
   {
     key: "f13",
+    Toolbar: ({ run, disabled }) => (
+      <button
+        disabled={disabled}
+        onClick={() => run("POST", "/outbox/poll", undefined, { limit: 1 })}
+      >
+        Deliver next event
+      </button>
+    ),
+    RowControls: ({ run, disabled, item }) =>
+      item.status !== "dead_letter" ? null : (
+        <button
+          disabled={disabled}
+          onClick={() =>
+            run("POST", "/outbox/replay", item, {
+              eventId: (item.payload as { eventId: string }).eventId,
+            })
+          }
+        >
+          Replay failed delivery
+        </button>
+      ),
     code: "R36-F13",
     label: "R03 CloudEvents & Durable Workflow Bridge",
     endpoint: "/api/v2/website_builder/r03-cloudevents-durable-workflow-bridge",
@@ -457,18 +495,32 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f20",
+    Toolbar: ({ run, disabled }) => (
+      <>
+        <button
+          disabled={disabled}
+          onClick={() => run("POST", "/checkout", undefined, {})}
+        >
+          Upgrade
+        </button>
+        <button
+          disabled={disabled}
+          onClick={() => run("POST", "/portal", undefined, {})}
+        >
+          Manage or cancel
+        </button>
+        <button disabled={disabled} onClick={() => run("GET", "/entitlement")}>
+          Check quota
+        </button>
+      </>
+    ),
     code: "R36-F20",
     label: "Stripe/Usage Metering & Self-Serve Billing",
     endpoint:
       "/api/v2/website_builder/stripe-usage-metering-self-serve-billing",
     defaultPayload: () => ({
-      planTier: "pro",
-      windowKey: "2026-12",
-      metricName: "ai_tokens_1k",
-      usageQuantity: 250,
-      includedQuota: 1000,
-      overageUnitPriceMicros: 2500,
-      hardCap: 5000,
+      windowKey: new Date().toISOString().slice(0, 7),
+      usageQuantity: 1,
     }),
   },
   {

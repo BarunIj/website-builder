@@ -1,0 +1,14 @@
+syntax = "proto3";
+package preview;
+service PreviewPolicy {
+  rpc Check(CheckRequest) returns (CheckResult);
+}
+message CheckRequest {
+  string id = 1;
+  uint32 version = 2;
+  string checksum = 3;
+}
+message CheckResult {
+  bool allowed = 1;
+  string checksum = 2;
+}

@@ -1,3 +1,4 @@
+import { PreviewPolicy } from "./preview_policy";
 import {
   type DrizzleFeatureStateRepository,
   type DrizzleUsageLedgerRepository,
@@ -32,6 +33,7 @@ export class LiveSandboxedPreviewHotReloadService {
     private readonly usageLedger: DrizzleUsageLedgerRepository,
     adapter?: LiveSandboxAdapter,
     breaker?: TenantCircuitBreaker,
+    private readonly policy = new PreviewPolicy(),
   ) {
     this.adapter = adapter ?? new DefaultLiveSandboxAdapter();
     this.breaker = breaker ?? new TenantCircuitBreaker();
@@ -99,17 +101,29 @@ export class LiveSandboxedPreviewHotReloadService {
       }
     }
 
+    const id = this.policy.newID();
     const { row, deduplicated } = this.repo.create({
+      id,
       tenantId: params.tenantId,
       idempotencyKey: params.idempotencyKey,
       status,
-      payload: {
-        appId: params.input.appId,
-        previewPort: params.input.previewPort,
-        hotReloadHash: params.input.hotReloadHash,
-        cspPolicy: params.input.cspPolicy,
-        evaluation,
-      },
+      payload: this.policy.issue(
+        {
+          id,
+          tenantId: params.tenantId,
+          idempotencyKey: params.idempotencyKey,
+          version: 1,
+          status,
+        },
+        {
+          rules: params.input.rules,
+          appId: params.input.appId,
+          previewPort: params.input.previewPort,
+          hotReloadHash: params.input.hotReloadHash,
+          cspPolicy: params.input.cspPolicy,
+          evaluation,
+        },
+      ),
     });
 
     const latencyMs = Math.max(1, Date.now() - start);
@@ -161,21 +175,31 @@ export class LiveSandboxedPreviewHotReloadService {
     const start = Date.now();
     const existing = this.repo.findById(params.tenantId, params.id);
     if (!existing) return null;
+    if (!this.policy.verify(existing))
+      throw new Error("Preview policy signature invalid");
     const prev = JSON.parse(existing.payloadJson) as Record<string, unknown>;
     const updated = this.repo.updateWithOptimisticLock({
       tenantId: params.tenantId,
       id: params.id,
       expectedVersion: params.input.expectedVersion,
       status: params.input.status,
-      payload: {
-        ...prev,
-        ...(params.input.hotReloadHash
-          ? { hotReloadHash: params.input.hotReloadHash }
-          : {}),
-        ...(params.input.cspPolicy
-          ? { cspPolicy: params.input.cspPolicy }
-          : {}),
-      },
+      payload: this.policy.issue(
+        {
+          ...existing,
+          status: params.input.status ?? existing.status,
+          version: existing.version + 1,
+        },
+        {
+          ...prev,
+          ...(params.input.hotReloadHash
+            ? { hotReloadHash: params.input.hotReloadHash }
+            : {}),
+          ...(params.input.cspPolicy
+            ? { cspPolicy: params.input.cspPolicy }
+            : {}),
+        },
+        existing.auditChecksum,
+      ),
     });
     if (updated) {
       this.usageLedger.record({
