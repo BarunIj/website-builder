@@ -1,5 +1,5 @@
 import * as React from "react";
-import { FeaturePanel } from "./feature-panel";
+import { FeaturePanel, type FeatureControls } from "./feature-panel";
 
 export type Batch1FeatureKey =
   | "f01"
@@ -93,7 +93,7 @@ export interface ProdRecordView {
   updatedAt: number;
 }
 
-interface FeatureEndpointMeta {
+interface FeatureEndpointMeta extends FeatureControls {
   key: Batch1FeatureKey;
   code: string;
   label: string;
@@ -311,6 +311,27 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f13",
+    Toolbar: ({ run, disabled }) => (
+      <button
+        disabled={disabled}
+        onClick={() => run("POST", "/outbox/poll", undefined, { limit: 1 })}
+      >
+        Deliver next event
+      </button>
+    ),
+    RowControls: ({ run, disabled, item }) =>
+      item.status !== "dead_letter" ? null : (
+        <button
+          disabled={disabled}
+          onClick={() =>
+            run("POST", "/outbox/replay", item, {
+              eventId: (item.payload as { eventId: string }).eventId,
+            })
+          }
+        >
+          Replay failed delivery
+        </button>
+      ),
     code: "R36-F13",
     label: "R03 CloudEvents & Durable Workflow Bridge",
     endpoint: "/api/v2/website_builder/r03-cloudevents-durable-workflow-bridge",
