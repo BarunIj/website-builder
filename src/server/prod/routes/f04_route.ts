@@ -1,3 +1,10 @@
+import {
+  connections,
+  review,
+  reviewSchema,
+  notify,
+  type Connections,
+} from "../../../../core/one-click/wiring_review";
 import { z } from "zod";
 import { websiteBuilderCoreF04StateF04 as table } from "../../../db/prod_schema";
 import {
@@ -37,6 +44,7 @@ export function createF04Module(
     url: process.env.WIRING_DATABASE_URL,
     expires: Number(process.env.WIRING_GRANT_UNTIL),
   },
+  links: Connections = connections(),
 ): FeatureModule {
   const state = new DrizzleFeatureStateRepository(db, table);
   const service = new OneClickPostgresSupabaseAuthWiringService(
@@ -76,18 +84,39 @@ export function createF04Module(
   return {
     ...mod,
     async handle(req) {
-      const match = /^\/([\w-]+)\/provision$/.exec(req.path);
+      if (req.url.search) throw new HttpError(400, "QUERY", "Unexpected query");
+      if (req.path === "/schema" && req.method === "GET")
+        return {
+          status: 200,
+          body: {
+            version: 2,
+            create: z.toJSONSchema(create),
+            review: z.toJSONSchema(reviewSchema),
+          },
+        };
+      const match = /^\/([\w-]+)\/(provision|analyze|notify)$/.exec(req.path);
       if (req.method !== "POST" || !match) return mod.handle(req);
       admin(req.principal);
-      if (req.url.search) throw new HttpError(400, "QUERY", "Unexpected query");
       const { tenantId, actorId } = req.principal,
         id = match[1];
       const { expectedVersion } = patch.parse(req.body);
       const current = state.findById(tenantId, id);
       if (!current) throw new HttpError(404, "NOT_FOUND", "No such plan");
       const conflict = () => new HttpError(409, "VERSION", "Refresh the plan");
-      if (current.version !== expectedVersion || current.status !== "planned")
-        throw conflict();
+      if (current.version !== expectedVersion) throw conflict();
+      const plan = JSON.parse(current.payloadJson);
+      if (match[2] === "analyze")
+        return { status: 200, body: await review(plan, tenantId, links) };
+      if (match[2] === "notify") {
+        if (current.status !== "wired") throw conflict();
+        return {
+          status: 200,
+          body: {
+            callback: await notify(links, tenantId, id, current.version, plan),
+          },
+        };
+      }
+      if (current.status !== "planned") throw conflict();
       if (
         !config.url ||
         !Number.isFinite(config.expires) ||
@@ -115,7 +144,16 @@ export function createF04Module(
               throw conflict();
           })
           .immediate();
-        return { status: 200, body: receipt };
+        const final = state.findById(tenantId, id);
+        if (!final || final.status !== "wired") throw conflict();
+        const callback = await notify(
+          links,
+          tenantId,
+          id,
+          final.version,
+          JSON.parse(final.payloadJson),
+        );
+        return { status: 200, body: { ...receipt, callback } };
       } catch (err) {
         if (err instanceof OptimisticLockError || err instanceof HttpError)
           throw conflict();
