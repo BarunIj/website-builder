@@ -1,7 +1,11 @@
-import { it, expect } from "vitest";
+import { it, expect, beforeAll } from "vitest";
 import { contract, openFixture } from "./http";
 import { createF03Module } from "../../src/server/prod/routes/f03_route";
-import { edit } from "../../core/ast-tagged/source_adapter";
+import {
+  edit,
+  prepareSourceParser,
+} from "../../core/ast-tagged/source_adapter";
+beforeAll(prepareSourceParser);
 const input = {
   source:
     'const Page=()=> <div><h1 data-dyad-id="dyad:a" title="Start">A</h1><h1 title="Start">B</h1></div>',
@@ -131,4 +135,96 @@ it("reconciles repeated properties, maintains vector clocks, meters reads and is
   } finally {
     db.$client.close();
   }
+});
+import { WebSocket } from "ws";
+import { once } from "node:events";
+import { eq } from "drizzle-orm";
+import { prodApiKeys } from "../../src/db/prod_schema";
+import { sha256Hex } from "../../src/server/auth/prod_auth_guard";
+
+it("publishes committed binary revisions to 50 authorized viewers, catches up and stops on revocation", async () => {
+  const f = await openFixture(createF03Module, ":memory:", 180);
+  const sockets: WebSocket[] = [];
+  try {
+    const { record } = await (await f.call("POST", "", input)).json();
+    const path = "/" + record.id;
+    const url = f.origin.replace("http:", "ws:") + f.base + path + "/watch";
+    const signal = () => ({ signal: AbortSignal.timeout(3500) });
+    const connect = (key: string) => {
+      const ws = new WebSocket(url, { origin: f.origin });
+      sockets.push(ws);
+      ws.once("open", () => ws.send(Buffer.from(key)));
+      return ws;
+    };
+    const revision = async (ws: WebSocket) => {
+      const [data, binary] = await once(ws, "message", signal());
+      const time = performance.now();
+      const hint = JSON.parse(data.toString());
+      return { time, binary, hint, version: hint.version };
+    };
+    const verifyFrame = ({
+      binary,
+      hint,
+    }: Awaited<ReturnType<typeof revision>>) => {
+      expect(binary).toBe(true);
+      expect(hint).toEqual({
+        id: record.id,
+        version: expect.any(Number),
+        checksum: expect.stringMatching(/^[a-f0-9]{64}$/),
+      });
+    };
+    const denied = connect(f.peer);
+    expect((await once(denied, "close", signal()))[0]).toBe(1008);
+    const clients = Array.from({ length: 50 }, () => connect(f.viewer));
+    const initial = await Promise.all(clients.map(revision));
+    initial.forEach(verifyFrame);
+    expect(initial.every((h) => h.version === 1)).toBe(true);
+    const delivered = Promise.all(clients.map(revision));
+    const start = performance.now();
+    expect((await f.call("PATCH", path, { expectedVersion: 1 })).status).toBe(
+      200,
+    );
+    const updated = await delivered;
+    updated.forEach(verifyFrame);
+    expect(updated.every((h) => h.version === 2)).toBe(true);
+    const p95 = updated.map((x) => x.time - start).sort((a, b) => a - b)[47];
+    expect(p95).toBeLessThan(45);
+    const reconnect = performance.now();
+    const again = connect(f.viewer);
+    const catchup = await revision(again);
+    verifyFrame(catchup);
+    expect(catchup.version).toBe(2);
+    expect(catchup.time - reconnect).toBeLessThan(250);
+    console.info("Revision latency in ms", {
+      p95,
+      reconnect: catchup.time - reconnect,
+    });
+    f.db
+      .update(prodApiKeys)
+      .set({ revokedAt: Date.now() })
+      .where(eq(prodApiKeys.keyHash, sha256Hex(f.viewer)))
+      .run();
+    const closed = Promise.all(
+      [...clients, again].map((ws) => once(ws, "close", signal())),
+    );
+    expect((await f.call("PATCH", path, { expectedVersion: 2 })).status).toBe(
+      200,
+    );
+    expect((await closed).every(([code]) => code === 1008)).toBe(true);
+  } finally {
+    for (const ws of sockets) ws.terminate();
+    f.close();
+  }
+}, 12000);
+
+it("aligns Web Tree-sitter and TypeScript after non-BMP source text", () => {
+  const prefix = 'const title = "💡";\n';
+  const changed = edit(
+    prefix + input.source,
+    input.astNodeId,
+    input.operations,
+  );
+  expect(changed.source).toBe(
+    prefix + input.source.replace('title="Start"', 'title="Changed"'),
+  );
 });

@@ -17,7 +17,9 @@ interface ActionProps {
 }
 export interface FeatureControls {
   Toolbar?: React.ComponentType<ActionProps>;
-  RowControls?: React.ComponentType<ActionProps & { item: Item }>;
+  RowControls?: React.ComponentType<
+    ActionProps & { item: Item; watchUrl: string; apiKey: string }
+  >;
   deleteLabel?: string;
 }
 interface Props {
@@ -251,7 +253,13 @@ export function FeaturePanel({ feature, base, send, initialKey }: Props) {
             {feature.deleteLabel ?? "Delete"}
           </button>
           {feature.RowControls && (
-            <feature.RowControls disabled={disabled} run={run} item={item} />
+            <feature.RowControls
+              disabled={disabled}
+              run={run}
+              item={item}
+              watchUrl={base + feature.endpoint + "/" + item.id + "/watch"}
+              apiKey={token.trim()}
+            />
           )}
         </article>
       ))}

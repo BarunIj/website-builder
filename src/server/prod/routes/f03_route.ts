@@ -15,6 +15,7 @@ import {
 } from "../../../../core/ast-tagged/ast_tagged_visual_click_to_edit_mode_schema";
 import {
   edit,
+  prepareSourceParser,
   SelectionError,
   type Revision,
 } from "../../../../core/ast-tagged/source_adapter";
@@ -68,7 +69,7 @@ export function createF03Module(db: ProdDb): FeatureModule {
     state,
     new DrizzleUsageLedgerRepository(db),
   );
-  return featureHttp({
+  const mod = featureHttp({
     db,
     table,
     createSchema: create,
@@ -143,4 +144,16 @@ export function createF03Module(db: ProdDb): FeatureModule {
       }
     },
   });
+  return {
+    ...mod,
+    async handle(request) {
+      if (request.method === "POST" || request.method === "PATCH")
+        await prepareSourceParser();
+      return mod.handle(request);
+    },
+    revision(tenant, id) {
+      const row = state.findById(tenant, id);
+      return row ? { version: row.version, checksum: row.auditChecksum } : null;
+    },
+  };
 }

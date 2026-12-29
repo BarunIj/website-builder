@@ -1,3 +1,4 @@
+import { attachRevisions } from "./revision_channel";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { randomUUID } from "node:crypto";
@@ -37,6 +38,10 @@ export type FeatureResponse =
   | { status: number; body: unknown; stream?: false }
   | { status: 200; body: string | AsyncIterable<string>; stream: true };
 export interface FeatureModule {
+  revision?(
+    tenant: string,
+    id: string,
+  ): { version: number; checksum: string } | null;
   prefixes: readonly string[];
   role(method: string): ProdRole;
   handle(request: FeatureRequest): FeatureResponse | Promise<FeatureResponse>;
@@ -97,7 +102,7 @@ export function createFeatureServer(options: {
   assets?: ReadonlyMap<string, { type: string; data: Buffer }>;
 }) {
   const limiter = options.limiter ?? new TenantRateLimiter();
-  return createServer(
+  const server = createServer(
     { requestTimeout: 15000, headersTimeout: 10000, maxHeaderSize: 16384 },
     async (req: IncomingMessage, res: ServerResponse) => {
       const correlation_id = randomUUID();
@@ -180,6 +185,8 @@ export function createFeatureServer(options: {
           headers: req.headers,
           principal: auth.principal,
         });
+        if (method !== "GET" && result.status < 300)
+          notify(module, auth.principal.tenantId, path);
         if (result.stream) {
           res.writeHead(200, {
             "Content-Type": "text/event-stream; charset=utf-8",
@@ -233,4 +240,11 @@ export function createFeatureServer(options: {
       }
     },
   );
+  const notify = attachRevisions(
+    server,
+    options.registry,
+    options.auth,
+    limiter,
+  );
+  return server;
 }
