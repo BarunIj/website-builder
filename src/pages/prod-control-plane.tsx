@@ -1,5 +1,5 @@
 import * as React from "react";
-import { FeaturePanel } from "./feature-panel";
+import { FeaturePanel, type FeatureControls } from "./feature-panel";
 
 export type Batch1FeatureKey =
   | "f01"
@@ -93,7 +93,7 @@ export interface ProdRecordView {
   updatedAt: number;
 }
 
-interface FeatureEndpointMeta {
+interface FeatureEndpointMeta extends FeatureControls {
   key: Batch1FeatureKey;
   code: string;
   label: string;
@@ -250,6 +250,11 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f10",
+    Toolbar: ({ run, disabled }) => (
+      <button disabled={disabled} onClick={() => run("POST", "/stream")}>
+        Stream completion
+      </button>
+    ),
     code: "R36-F10",
     label: "R38 Unified AI Router & DLP Guardrails",
     endpoint: "/api/v2/website_builder/r38-unified-ai-router-dlp-guardrails",

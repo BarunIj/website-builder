@@ -1,7 +1,13 @@
 import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import {
+  readdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  mkdirSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -13,12 +19,19 @@ const entry = "dist/control-plane/server.cjs";
 const env = {
   ...process.env,
   PORT: "0",
-  R38_PROVIDERS: "google,alibaba",
-  R38_ENDPOINT: "https://r38.invalid/chat/completions",
-  R38_TOKEN: randomBytes(24).toString("hex"),
   WEBSITE_BUILDER_CI_DB: join(dir, "snapshot.sqlite"),
   WEBSITE_BUILDER_AUTH_SECRET: randomBytes(32).toString("hex"),
 };
+const scenarios = new Map();
+const args = [];
+for (const file of readdirSync("scripts/ci")
+  .filter((f) => /^features-f[0-9]{2}\.mjs$/.test(f))
+  .sort()) {
+  const scenario = await import("./" + file);
+  scenarios.set("R36-" + file.slice(9, 12).toUpperCase(), scenario);
+  scenario.setup?.(env, dir);
+  if (scenario.preload) args.push("--import", scenario.preload);
+}
 const issue = (tenant) =>
   execFileSync(
     process.execPath,
@@ -29,9 +42,8 @@ const reportDir = process.env.FEATURE_REPORT_DIR || "coverage/features";
 mkdirSync(reportDir, { recursive: true });
 let server, browser;
 try {
-  const key = issue("one");
   const peer = issue("two");
-  server = spawn(process.execPath, [entry], {
+  server = spawn(process.execPath, [...args, entry], {
     env,
     stdio: ["ignore", "pipe", "inherit"],
   });
@@ -61,6 +73,9 @@ try {
     const tab = tabs.nth(i);
     await tab.click();
     const code = (await tab.innerText()).split(":")[0];
+    // A 32-request load probe for one module must not drain a sibling's tenant bucket.
+    const scenario = scenarios.get(code);
+    const key = issue(scenario?.tenant ?? code);
     const password = page.getByLabel("API key", { exact: true });
     const refresh = page.getByRole("button", { name: "Refresh", exact: true });
     await password.fill("bad-key");
@@ -90,25 +105,28 @@ try {
     await password.fill(key);
     await refresh.click();
     await expect(row).toBeVisible();
+    const context = {
+      key,
+      peer,
+      dir,
+      origin,
+      endpoint,
+      env,
+      record,
+      code,
+      page,
+      browser,
+      row,
+      refresh,
+    };
+    await scenario?.beforeUpdate?.(context);
     await row.getByRole("button", { name: "Update" }).click();
     await expect(row.getByText(/v2/)).toBeVisible();
+    await scenario?.afterUpdate?.(context);
     await row.getByRole("button", { name: /Delete|Revoke/ }).click();
     await expect(row).toHaveCount(0);
     await expect(page.getByText("No records loaded.")).toBeVisible();
-    if (code === "R36-F10") {
-      await page
-        .locator("textarea")
-        .first()
-        .fill(JSON.stringify({ prompt: "user@example.org", dlpMode: "block" }));
-      const denied = page.waitForResponse((r) => r.url().endsWith("/stream"));
-      await page.getByRole("button", { name: "Stream completion" }).click();
-      assert.equal((await denied).status(), 403);
-      await expect(page.getByRole("alert")).toContainText("Blocked by DLP");
-      await refresh.click();
-      await expect(page.getByRole("article").first()).toContainText(
-        "dlp_blocked",
-      );
-    }
+    await scenario?.afterDelete?.(context);
     execFileSync(
       process.env.K6_BIN || "k6",
       [

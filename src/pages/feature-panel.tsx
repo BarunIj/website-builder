@@ -6,8 +6,22 @@ interface Item {
   status: string;
   payload: unknown;
 }
+interface ActionProps {
+  disabled: boolean;
+  run: (
+    method?: string,
+    path?: string,
+    item?: Item,
+    body?: Record<string, unknown>,
+  ) => void;
+}
+export interface FeatureControls {
+  Toolbar?: React.ComponentType<ActionProps>;
+  RowControls?: React.ComponentType<ActionProps & { item: Item }>;
+  deleteLabel?: string;
+}
 interface Props {
-  feature: {
+  feature: FeatureControls & {
     code: string;
     label: string;
     endpoint: string;
@@ -18,6 +32,7 @@ interface Props {
   send: typeof fetch;
 }
 export function FeaturePanel({ feature, base, send, initialKey }: Props) {
+  const [session, setSession] = React.useState("");
   const [token, setToken] = React.useState(initialKey);
   const [input, setInput] = React.useState(() =>
     JSON.stringify(feature.defaultPayload(), null, 2),
@@ -42,6 +57,7 @@ export function FeaturePanel({ feature, base, send, initialKey }: Props) {
     cancel();
     setResult("");
     setItems([]);
+    setSession("");
     key.current = crypto.randomUUID();
   };
   function run(
@@ -68,7 +84,7 @@ export function FeaturePanel({ feature, base, send, initialKey }: Props) {
           ? JSON.stringify(action ?? JSON.parse(input))
           : method === "PATCH"
             ? JSON.stringify({
-                ...JSON.parse(patch),
+                ...(action ?? JSON.parse(patch)),
                 expectedVersion: record?.version,
               })
             : undefined;
@@ -95,6 +111,8 @@ export function FeaturePanel({ feature, base, send, initialKey }: Props) {
         }
       }
       const data = (await response.json()) as {
+        url?: string;
+        draft?: unknown;
         items?: Item[];
         error?: { message?: string };
       };
@@ -104,6 +122,24 @@ export function FeaturePanel({ feature, base, send, initialKey }: Props) {
         throw new Error(
           data.error?.message ?? "Request failed (" + response.status + ")",
         );
+      }
+      if (data.draft !== undefined) {
+        setInput(JSON.stringify(data.draft, null, 2));
+        key.current = crypto.randomUUID();
+        setResult(JSON.stringify(data, null, 2));
+        return;
+      }
+      if (
+        data.url &&
+        /^https:\/\/(?:billing|checkout)\.stripe\.com\//.test(data.url)
+      ) {
+        setSession(data.url);
+        key.current = crypto.randomUUID();
+        return;
+      }
+      if (method === "GET" && path) {
+        setResult(JSON.stringify(data, null, 2));
+        return;
       }
       if (method === "GET") {
         setItems(data.items ?? []);
@@ -159,10 +195,11 @@ export function FeaturePanel({ feature, base, send, initialKey }: Props) {
       <button disabled={disabled} onClick={() => run("POST")}>
         Create {feature.code}
       </button>
-      {feature.code === "R36-F10" && (
-        <button disabled={disabled} onClick={() => run("POST", "/stream")}>
-          Stream completion
-        </button>
+      {feature.Toolbar && <feature.Toolbar disabled={disabled} run={run} />}
+      {session && (
+        <a href={session} target="_blank" rel="noreferrer">
+          Continue securely
+        </a>
       )}
       <button disabled={disabled} onClick={() => run()}>
         Refresh
@@ -211,23 +248,11 @@ export function FeaturePanel({ feature, base, send, initialKey }: Props) {
             disabled={disabled}
             onClick={() => run("DELETE", "/" + item.id, item)}
           >
-            {feature.code === "R36-F09" ? "Revoke" : "Delete"}
+            {feature.deleteLabel ?? "Delete"}
           </button>
-          {feature.code === "R36-F12" &&
-            ["approve", "reject"].map((decision) => (
-              <button
-                key={decision}
-                disabled={disabled}
-                onClick={() =>
-                  run("POST", "/" + item.id + "/approve", item, {
-                    decision,
-                    expectedVersion: item.version,
-                  })
-                }
-              >
-                {decision}
-              </button>
-            ))}
+          {feature.RowControls && (
+            <feature.RowControls disabled={disabled} run={run} item={item} />
+          )}
         </article>
       ))}
     </section>
