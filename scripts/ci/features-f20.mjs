@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { createHmac } from "node:crypto";
 export function setup(env) {
   Object.assign(env, {
-    STRIPE_CUSTOMERS: JSON.stringify({ one: "cus_one", two: "cus_two" }),
+    STRIPE_CUSTOMERS: JSON.stringify({ "R36-F20": "cus_one", two: "cus_two" }),
     STRIPE_SECRET_KEY: "test-only",
     STRIPE_WEBHOOK_SECRET: randomBytes(32).toString("hex"),
     STRIPE_RETURN_URL: "https://return.invalid/app",

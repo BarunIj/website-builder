@@ -42,7 +42,6 @@ const reportDir = process.env.FEATURE_REPORT_DIR || "coverage/features";
 mkdirSync(reportDir, { recursive: true });
 let server, browser;
 try {
-  const key = issue("one");
   const peer = issue("two");
   server = spawn(process.execPath, [...args, entry], {
     env,
@@ -74,6 +73,9 @@ try {
     const tab = tabs.nth(i);
     await tab.click();
     const code = (await tab.innerText()).split(":")[0];
+    // A 32-request load probe for one module must not drain a sibling's tenant bucket.
+    const scenario = scenarios.get(code);
+    const key = issue(scenario?.tenant ?? code);
     const password = page.getByLabel("API key", { exact: true });
     const refresh = page.getByRole("button", { name: "Refresh", exact: true });
     await password.fill("bad-key");
@@ -117,7 +119,6 @@ try {
       row,
       refresh,
     };
-    const scenario = scenarios.get(code);
     await scenario?.beforeUpdate?.(context);
     await row.getByRole("button", { name: "Update" }).click();
     await expect(row.getByText(/v2/)).toBeVisible();
