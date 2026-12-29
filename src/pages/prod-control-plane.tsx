@@ -1,5 +1,5 @@
 import * as React from "react";
-import { FeaturePanel } from "./feature-panel";
+import { FeaturePanel, type FeatureControls } from "./feature-panel";
 
 export type Batch1FeatureKey =
   | "f01"
@@ -93,7 +93,7 @@ export interface ProdRecordView {
   updatedAt: number;
 }
 
-interface FeatureEndpointMeta {
+interface FeatureEndpointMeta extends FeatureControls {
   key: Batch1FeatureKey;
   code: string;
   label: string;
@@ -133,6 +133,13 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f03",
+    RowControls: ({ run, disabled, item }) => (
+      <Selection
+        item={item}
+        disabled={disabled}
+        onChange={(action) => run("PATCH", "/" + item.id, item, action)}
+      />
+    ),
     code: "R36-F03",
     label: "AST-Tagged Visual Click-to-Edit",
     endpoint: "/api/v2/website_builder/ast-tagged-visual-click-to-edit-mode",
@@ -1802,3 +1809,74 @@ export function ProdControlPlanePage({
 }
 
 export default ProdControlPlanePage;
+
+function Selection({
+  item,
+  disabled,
+  onChange,
+}: {
+  item: { payload: unknown };
+  disabled: boolean;
+  onChange: (action: Record<string, unknown>) => void;
+}) {
+  const { document, vectorClock } = item.payload as {
+    document: {
+      digest: string;
+      props: Record<string, string>;
+      node: string;
+      source: string;
+    };
+    vectorClock: Record<string, number>;
+  };
+  const [active, select] = React.useState(false);
+  const [title, setTitle] = React.useState("");
+  if (!document) return null;
+  return (
+    <section aria-label="Component preview">
+      <button
+        disabled={disabled}
+        onClick={() => {
+          select(true);
+          setTitle(document.props.title ?? "");
+        }}
+      >
+        Select {document.node} · {document.props.title}
+      </button>
+      {active && (
+        <>
+          <label>
+            Component title
+            <input value={title} onChange={(e) => setTitle(e.target.value)} />
+          </label>
+          <button
+            disabled={disabled}
+            onClick={() =>
+              onChange({
+                digest: document.digest,
+                vectorClock,
+                operations: [
+                  {
+                    prop: "title",
+                    nextValue: title,
+                    previousValue: document.props.title,
+                  },
+                ],
+              })
+            }
+          >
+            Apply edit
+          </button>
+        </>
+      )}
+      <button
+        disabled={disabled}
+        onClick={() =>
+          onChange({ digest: document.digest, vectorClock, undo: true })
+        }
+      >
+        Undo edit
+      </button>
+      <pre>{document.source}</pre>
+    </section>
+  );
+}
