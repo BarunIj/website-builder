@@ -293,25 +293,37 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f12",
+    Toolbar: ({ run, disabled }) => (
+      <button disabled={disabled} onClick={() => run("GET", "/tools")}>
+        List tools
+      </button>
+    ),
+    RowControls: ({ run, disabled, item }) =>
+      item.status !== "pending_approval" ? null : (
+        <>
+          {" "}
+          {["approve", "reject"].map((decision) => (
+            <button
+              key={decision}
+              disabled={disabled}
+              onClick={() =>
+                run("POST", "/" + item.id + "/approve", item, {
+                  decision,
+                  expectedVersion: item.version,
+                })
+              }
+            >
+              {decision}
+            </button>
+          ))}{" "}
+        </>
+      ),
     code: "R36-F12",
     label: "Typed MCP Server & Tool-Schema Contract",
     endpoint: "/api/v2/website_builder/typed-mcp-server-tool-schema-contract",
     defaultPayload: () => ({
-      tool: {
-        name: "deploy_preview",
-        description: "Deploy preview environment",
-        riskLevel: "privileged",
-        requiresApproval: true,
-        inputSchema: {
-          type: "object",
-          properties: {
-            projectId: { type: "string", minLength: 1 },
-          },
-          required: ["projectId"],
-          additionalProperties: false,
-        },
-      },
-      arguments: { projectId: "atelier-prod" },
+      name: "add_note",
+      arguments: { text: "Release notes for review" },
     }),
   },
   {
