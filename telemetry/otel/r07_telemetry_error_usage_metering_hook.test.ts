@@ -135,7 +135,7 @@ describe("R36-F11 R07 Telemetry, Error & Usage Metering Hook (100% Production De
     expect(payload.evaluation.burnRate).toBeGreaterThan(1);
   });
 
-  it("meets < 1.5% CPU instrumentation overhead budget (< 15ms per 500 spans) and supports degraded fallback + SSE", () => {
+  it("uses under 1.5% of one CPU core at 500 spans/s, with degraded fallback and SSE", () => {
     const spans = Array.from({ length: 500 }, (_, i) => ({
       traceId: `trace-bench-${String(i).padStart(5, "0")}`,
       spanId: `sp-${i}`,
@@ -146,18 +146,28 @@ describe("R36-F11 R07 Telemetry, Error & Usage Metering Hook (100% Production De
       error: i % 100 === 0,
     }));
 
+    const sample = () =>
+      service.sampleBatch({
+        tenantId: "tenant_alpha",
+        actorId: "alice",
+        input: {
+          spans,
+          p95ThresholdMs: 250,
+          costAnomalyThresholdUsd: 0.25,
+          headSampleRate: 0.1,
+        },
+      });
+    // Budget 15 ms of CPU per second at 500 spans/s, including ledger writes.
+    // A wall clock also counts time spent descheduled on a shared runner.
     const t0 = performance.now();
-    const sampled = service.sampleBatch({
-      tenantId: "tenant_alpha",
-      actorId: "alice",
-      input: {
-        spans,
-        p95ThresholdMs: 250,
-        costAnomalyThresholdUsd: 0.25,
-        headSampleRate: 0.1,
-      },
-    });
+    const sampled = sample();
     const elapsedMs = performance.now() - t0;
+    const rounds = 20;
+    const start = process.cpuUsage();
+    for (let i = 0; i < rounds; i++) sample();
+    const cpu = process.cpuUsage(start);
+    const cpuPct = (cpu.user + cpu.system) / (rounds * 10000);
+    expect(cpuPct).toBeLessThan(1.5);
     expect(sampled.errorSpansRetained).toBe(5);
     expect(elapsedMs).toBeLessThan(150);
 
