@@ -39,6 +39,7 @@ export function createProdSqliteDb(dbPath = ":memory:"): ProdDb {
     "drizzle/0071_prod_batch14_f66_f70.sql",
     "drizzle/0072_prod_batch15_f71_f75.sql",
     "drizzle/0073_prod_batch16_f76_f80.sql",
+    "drizzle/0074_stripe_receipts.sql",
   ]) {
     const migrationPath = path.resolve(process.cwd(), file);
     sqlite.exec(fs.readFileSync(migrationPath, "utf8"));
@@ -120,7 +121,24 @@ export interface UsageLedgerEntry {
 }
 
 export class DrizzleUsageLedgerRepository {
-  constructor(private readonly db: ProdDb) {}
+  private readonly append;
+  constructor(private readonly db: ProdDb) {
+    this.append = db
+      .insert(schema.prodUsageLedger)
+      .values({
+        id: sql.placeholder("id"),
+        tenantId: sql.placeholder("tenantId"),
+        actorId: sql.placeholder("actorId"),
+        featureId: sql.placeholder("featureId"),
+        operation: sql.placeholder("operation"),
+        units: sql.placeholder("units"),
+        latencyMs: sql.placeholder("latencyMs"),
+        statusCode: sql.placeholder("statusCode"),
+        entryHash: sql.placeholder("entryHash"),
+        createdAt: sql.placeholder("createdAt"),
+      })
+      .prepare();
+  }
 
   record(params: {
     tenantId: string;
@@ -157,7 +175,7 @@ export class DrizzleUsageLedgerRepository {
       entryHash,
       createdAt,
     };
-    this.db.insert(schema.prodUsageLedger).values(entry).run();
+    this.append.run({ ...entry });
     return entry;
   }
 
@@ -256,27 +274,51 @@ export class OptimisticLockError extends Error {
 }
 
 export class DrizzleFeatureStateRepository {
+  private readonly receipt;
+  private readonly insertState;
   constructor(
     private readonly db: ProdDb,
     private readonly table: FeatureStateTable,
-  ) {}
+  ) {
+    this.insertState = db
+      .insert(table)
+      .values({
+        id: sql.placeholder("id"),
+        tenantId: sql.placeholder("tenantId"),
+        idempotencyKey: sql.placeholder("idempotencyKey"),
+        status: sql.placeholder("status"),
+        payloadJson: sql.placeholder("payloadJson"),
+        auditChecksum: sql.placeholder("auditChecksum"),
+        version: sql.placeholder("version"),
+        deletedAt: sql.placeholder("deletedAt"),
+        createdAt: sql.placeholder("createdAt"),
+        updatedAt: sql.placeholder("updatedAt"),
+      })
+      .prepare();
+    // Reuse one statement per connection and table on the router's hot path.
+    // Bind both values on every lookup. No row crosses transaction boundaries.
+    this.receipt = db
+      .select()
+      .from(table)
+      .where(
+        and(
+          eq(table.tenantId, sql.placeholder("tenantId")),
+          eq(table.idempotencyKey, sql.placeholder("idempotencyKey")),
+        ),
+      )
+      .limit(1)
+      .prepare();
+  }
 
   findByIdempotencyKey(
     tenantId: string,
     idempotencyKey: string,
   ): FeatureStateRow | null {
-    const rows = this.db
-      .select()
-      .from(this.table)
-      .where(
-        and(
-          eq(this.table.tenantId, tenantId),
-          eq(this.table.idempotencyKey, idempotencyKey),
-        ),
-      )
-      .limit(1)
-      .all();
-    return (rows[0] as FeatureStateRow | undefined) ?? null;
+    return (
+      (this.receipt.get({ tenantId, idempotencyKey }) as
+        | FeatureStateRow
+        | undefined) ?? null
+    );
   }
 
   findById(tenantId: string, id: string): FeatureStateRow | null {
@@ -361,7 +403,7 @@ export class DrizzleFeatureStateRepository {
       updatedAt: now,
     };
 
-    this.db.insert(this.table).values(row).run();
+    this.insertState.run({ ...row });
     return { row, deduplicated: false };
   }
 
@@ -1276,6 +1318,20 @@ export interface BillingUsageMeterRow {
 export class DrizzleBillingUsageMeterRepository {
   constructor(private readonly db: ProdDb) {}
 
+  sumUsage(tenantId: string, windowKey: string, metricName: string) {
+    const table = schema.websiteBuilderF20UsageMeters;
+    return this.db
+      .select({ units: sql<number>`coalesce(sum(${table.quantity}), 0)` })
+      .from(table)
+      .where(
+        and(
+          eq(table.tenantId, tenantId),
+          eq(table.windowKey, windowKey),
+          eq(table.metricName, metricName),
+        ),
+      )
+      .get()!.units;
+  }
   recordUsage(params: {
     tenantId: string;
     metricName: string;
