@@ -48,12 +48,12 @@ export function sourceFile(path: string, source: string) {
     )
       throw Error("Invalid source");
   }
-  if (path.endsWith(".json")) JSON.parse(source);
+  if (/\.json$/i.test(path)) JSON.parse(source);
   return { path, source, contentHash: sha256Checksum(source) };
 }
 export function localSource(input: LocalFirstCodegenCreateInput, path: string) {
   const title = JSON.stringify(input.appName);
-  if (path.endsWith(".json"))
+  if (/\.json$/i.test(path))
     return JSON.stringify({ name: input.appName, private: true });
   if (path.endsWith(".css"))
     return "main { max-width: 68rem; margin: auto; padding: 2rem; font: 1rem system-ui; }";
@@ -72,6 +72,10 @@ export function localSource(input: LocalFirstCodegenCreateInput, path: string) {
       "export default function App(){return <main><h1>{" +
       title +
       "}</h1></main>}"
+    );
+  if (/(^|\/)api(?:\/[^/]+)?\.[jt]s$/i.test(path))
+    return (
+      "export function GET(){return Response.json({application:" + title + "})}"
     );
   return "export const applicationName = " + title + ";\n";
 }

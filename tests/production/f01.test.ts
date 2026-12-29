@@ -1,3 +1,10 @@
+import {
+  DrizzleFeatureStateRepository,
+  DrizzleUsageLedgerRepository,
+} from "../../src/server/prod/db_repositories";
+import { websiteBuilderCoreF01StateF01 as table } from "../../src/db/prod_schema";
+import { LocalFirstFullStackAiAppCodegenService } from "../../core/local-first/local_first_full_stack_ai_app_codegen_service";
+import { LocalFirstCodegenCreateSchema } from "../../core/local-first/local_first_full_stack_ai_app_codegen_schema";
 import { it, expect, vi } from "vitest";
 import {
   mkdtempSync,
@@ -120,5 +127,90 @@ it("retains the last workspace on partial write and refuses checksum mismatches"
     );
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("recovers a complete two-file application during a model outage and rejects a reordered checkpoint", async () => {
+  const root = mkdtempSync(join(tmpdir(), "offline-app-"));
+  const f = await openFixture(
+    (db) => createF01Module(db, root, ""),
+    ":memory:",
+  );
+  try {
+    const { draft, degraded } = await (
+      await f.call("POST", "/draft", input)
+    ).json();
+    expect(degraded).toBe(true);
+    expect(draft.tasks[0].source).toContain("Garden");
+    expect(draft.tasks[1].source).toContain("Response.json");
+    const { record } = await (await f.call("POST", "", draft)).json();
+    const restore = () =>
+      f.call("POST", "/" + record.id + "/restore", { expectedVersion: 1 });
+    const { folder } = await (await restore()).json();
+    expect(readFileSync(join(root, folder, "api.ts"), "utf8")).toBe(
+      draft.tasks[1].source,
+    );
+    const payload = record.payload;
+    payload.artifact.generatedFiles.reverse();
+    f.db
+      .update(table)
+      .set({ payloadJson: JSON.stringify(payload) })
+      .run();
+    expect((await restore()).status).toBe(409);
+    expect(readFileSync(join(root, folder, "api.ts"), "utf8")).toBe(
+      draft.tasks[1].source,
+    );
+  } finally {
+    f.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it("keeps complete checkpoints through breaker opening and meets local control read budgets", async () => {
+  const f = await openFixture(createF01Module, ":memory:");
+  try {
+    const service = new LocalFirstFullStackAiAppCodegenService(
+      new DrizzleFeatureStateRepository(f.db, table),
+      new DrizzleUsageLedgerRepository(f.db),
+    );
+    const data = LocalFirstCodegenCreateSchema.parse({
+      ...input,
+      simulateDegraded: true,
+    });
+    let id = "",
+      digest = "";
+    for (let i = 0; i < 6; i++) {
+      const started = performance.now();
+      const { row, degraded } = service.create({
+        tenantId: "one",
+        actorId: "owner",
+        idempotencyKey: "failure-" + i,
+        input: data,
+      });
+      expect(performance.now() - started).toBeLessThan(500);
+      const artifact = JSON.parse(row.payloadJson).artifact;
+      expect(degraded).toBe(true);
+      expect(
+        artifact.generatedFiles.map((file: { path: string }) => file.path),
+      ).toEqual(["api.ts", "src/App.tsx"]);
+      if (i === 5) expect(artifact.reason).toBe("CIRCUIT_BREAKER_OPEN");
+      if (i > 0) expect(artifact.pipelineDigest).toBe(digest);
+      digest = artifact.pipelineDigest;
+      id = row.id;
+    }
+    const times: number[] = [];
+    const start = performance.now();
+    for (let i = 0; i < 1000; i++) {
+      const t = performance.now();
+      const row = service.getById("one", id);
+      times.push(performance.now() - t);
+      if (row?.id !== id) throw Error("Missing checkpoint");
+    }
+    const elapsed = performance.now() - start;
+    expect(1000000 / elapsed).toBeGreaterThanOrEqual(500);
+    expect(times.sort((a, b) => a - b)[949]).toBeLessThan(180);
+    expect(process.memoryUsage.rss()).toBeLessThanOrEqual(1_200_000_000);
+  } finally {
+    f.close();
   }
 });

@@ -7,7 +7,6 @@ import {
   buildCloudEvent,
   type CloudEventEnvelope,
   formatSseStream,
-  sha256Checksum,
   TenantCircuitBreaker,
   validateDagKahn,
 } from "../../src/server/prod/runtime_primitives";
@@ -60,16 +59,18 @@ export class LocalFirstFullStackAiAppCodegenService {
     let status = "compiled";
     let artifact: Record<string, unknown>;
 
+    const fallback = (reason: string) => ({
+      ...new DefaultLocalFirstCodegenAdapter().compile({
+        ...params.input,
+        simulateDegraded: false,
+      }),
+      deterministicFallback: true,
+      reason,
+    });
     if (this.breaker.isOpen(params.tenantId)) {
       degraded = true;
       status = "degraded_fallback";
-      artifact = {
-        executionOrder: dagCheck.order,
-        generatedFiles: [],
-        deterministicFallback: true,
-        reason: "CIRCUIT_BREAKER_OPEN",
-        pipelineDigest: sha256Checksum({ fallback: dagCheck.order }),
-      };
+      artifact = fallback("CIRCUIT_BREAKER_OPEN");
     } else {
       try {
         const compiled = this.adapter.compile(params.input);
@@ -79,19 +80,9 @@ export class LocalFirstFullStackAiAppCodegenService {
         this.breaker.recordFailure(params.tenantId);
         degraded = true;
         status = "degraded_fallback";
-        artifact = {
-          executionOrder: dagCheck.order,
-          generatedFiles: [],
-          deterministicFallback: true,
-          reason: "OWN13_PROVIDER_UNAVAILABLE",
-          pipelineDigest: sha256Checksum({
-            fallback: dagCheck.order,
-            appName: params.input.appName,
-          }),
-        };
+        artifact = fallback("OWN13_PROVIDER_UNAVAILABLE");
       }
     }
-
     const { row, deduplicated } = this.repo.create({
       tenantId: params.tenantId,
       idempotencyKey: params.idempotencyKey,

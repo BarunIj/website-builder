@@ -7,13 +7,14 @@ import {
 } from "../db_repositories";
 import { featureHttp } from "../feature_http";
 import { HttpError, type FeatureModule } from "../module_registry";
-import { validateDagKahn } from "../runtime_primitives";
+import { sha256Checksum, validateDagKahn } from "../runtime_primitives";
 import { LocalFirstFullStackAiAppCodegenService } from "../../../../core/local-first/local_first_full_stack_ai_app_codegen_service";
 import { LocalFirstCodegenCreateSchema } from "../../../../core/local-first/local_first_full_stack_ai_app_codegen_schema";
 import {
   sourceFile,
   publish,
   validTarget,
+  localSource,
 } from "../../../../core/local-first/workspace_adapter";
 const plan = LocalFirstCodegenCreateSchema.omit({ simulateDegraded: true })
   .extend({ designTokensVersion: z.literal("dtcg.v1").default("dtcg.v1") })
@@ -86,7 +87,21 @@ export function createF01Module(
         throw new HttpError(409, "STALE", "Refresh the workspace");
       if (!root)
         throw new HttpError(503, "NO_ROOT", "Configure a private workspace");
-      const { artifact } = JSON.parse(row.payloadJson);
+      const { artifact, designTokensVersion } = JSON.parse(row.payloadJson);
+      if (
+        !artifact ||
+        artifact.pipelineDigest !==
+          sha256Checksum({
+            order: artifact.executionOrder,
+            generatedFiles: artifact.generatedFiles,
+            tokens: designTokensVersion,
+          })
+      )
+        throw new HttpError(
+          409,
+          "CHECKPOINT_MISMATCH",
+          "Checkpoint manifest has changed",
+        );
       return {
         status: 200,
         body: publish(root, tenantId, id, artifact.generatedFiles),
@@ -100,8 +115,20 @@ export function createF01Module(
         return mod.handle(req);
       if (req.url.search) throw new HttpError(400, "QUERY", "Unexpected query");
       const input = plan.parse(req.body);
-      if (!model)
-        return { status: 200, body: { draft: input, degraded: true } };
+      const fallback = () => ({
+        status: 200,
+        body: {
+          degraded: true,
+          draft: {
+            ...input,
+            tasks: input.tasks.map((task) => ({
+              ...task,
+              source: task.source ?? localSource(input, task.targetPath),
+            })),
+          },
+        },
+      });
+      if (!model) return fallback();
       try {
         const result = await send("http://127.0.0.1:11434/api/generate", {
           method: "POST",
@@ -136,7 +163,7 @@ export function createF01Module(
         });
         return { status: 200, body: { draft, degraded: false } };
       } catch {
-        return { status: 200, body: { draft: input, degraded: true } };
+        return fallback();
       }
     },
   };
