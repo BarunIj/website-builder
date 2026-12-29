@@ -1,5 +1,5 @@
 import * as React from "react";
-import { FeaturePanel } from "./feature-panel";
+import { FeaturePanel, type FeatureControls } from "./feature-panel";
 
 export type Batch1FeatureKey =
   | "f01"
@@ -93,7 +93,7 @@ export interface ProdRecordView {
   updatedAt: number;
 }
 
-interface FeatureEndpointMeta {
+interface FeatureEndpointMeta extends FeatureControls {
   key: Batch1FeatureKey;
   code: string;
   label: string;
@@ -288,6 +288,31 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f12",
+    Toolbar: ({ run, disabled }) => (
+      <button disabled={disabled} onClick={() => run("GET", "/tools")}>
+        List tools
+      </button>
+    ),
+    RowControls: ({ run, disabled, item }) =>
+      item.status !== "pending_approval" ? null : (
+        <>
+          {" "}
+          {["approve", "reject"].map((decision) => (
+            <button
+              key={decision}
+              disabled={disabled}
+              onClick={() =>
+                run("POST", "/" + item.id + "/approve", item, {
+                  decision,
+                  expectedVersion: item.version,
+                })
+              }
+            >
+              {decision}
+            </button>
+          ))}{" "}
+        </>
+      ),
     code: "R36-F12",
     label: "Typed MCP Server & Tool-Schema Contract",
     endpoint: "/api/v2/website_builder/typed-mcp-server-tool-schema-contract",
