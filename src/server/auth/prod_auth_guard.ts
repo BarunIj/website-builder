@@ -177,7 +177,8 @@ export function verifyBearerToken(
       return null;
     }
     const validRoles = parsed.roles.filter(
-      (r): r is ProdRole => r in ROLE_WEIGHT,
+      (r): r is ProdRole =>
+        typeof r === "string" && Object.hasOwn(ROLE_WEIGHT, r),
     );
     if (validRoles.length !== parsed.roles.length) {
       return null;
@@ -236,7 +237,10 @@ export async function authenticateAndAuthorize(
       record &&
       record.revokedAt === null &&
       (record.expiresAt === null || record.expiresAt > nowMs) &&
-      record.roles.length > 0
+      record.roles.length > 0 &&
+      record.roles.every(
+        (r) => typeof r === "string" && Object.hasOwn(ROLE_WEIGHT, r),
+      )
     ) {
       principal = {
         actorId: record.actorId,
