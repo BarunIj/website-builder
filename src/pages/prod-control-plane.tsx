@@ -188,6 +188,34 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f05",
+    RowControls: function PreviewControls({ run, disabled, item }) {
+      const [source, setSource] = React.useState("<h1>Hello</h1>");
+      return (
+        <>
+          <label>
+            index.html
+            <textarea
+              value={source}
+              onChange={(e) => setSource(e.target.value)}
+            />
+          </label>
+          {["start", "reload", "stop"].map((op) => (
+            <button
+              key={op}
+              disabled={disabled}
+              onClick={() =>
+                run("POST", "/" + item.id + "/" + op, item, {
+                  expectedVersion: item.version,
+                  ...(op === "stop" ? {} : { source }),
+                })
+              }
+            >
+              {op} preview
+            </button>
+          ))}
+        </>
+      );
+    },
     code: "R36-F05",
     label: "Live Sandboxed Preview & Hot Reload",
     endpoint: "/api/v2/website_builder/live-sandboxed-preview-hot-reload",

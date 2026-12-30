@@ -48,7 +48,15 @@ export function createProdSqliteDb(dbPath = ":memory:"): ProdDb {
 }
 
 export class DrizzleApiKeyRepository implements ApiKeyLookupRepository {
-  constructor(private readonly db: ProdDb) {}
+  private readonly byHash;
+  constructor(private readonly db: ProdDb) {
+    this.byHash = db
+      .select()
+      .from(schema.prodApiKeys)
+      .where(eq(schema.prodApiKeys.keyHash, sql.placeholder("hash")))
+      .limit(1)
+      .prepare();
+  }
 
   async createKey(params: {
     keyId: string;
@@ -77,14 +85,7 @@ export class DrizzleApiKeyRepository implements ApiKeyLookupRepository {
   async findActiveByKeyHash(
     keyHashHex: string,
   ): Promise<ApiKeyLookupRecord | null> {
-    const rows = this.db
-      .select()
-      .from(schema.prodApiKeys)
-      .where(eq(schema.prodApiKeys.keyHash, keyHashHex))
-      .limit(1)
-      .all();
-
-    const row = rows[0];
+    const row = this.byHash.get({ hash: keyHashHex });
     if (!row) return null;
     let roles: ProdRole[] = [];
     try {
