@@ -59,7 +59,19 @@ jobs:
     # The locked Playwright browser supports Ubuntu 24.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ephemeral
+          POSTGRES_DB: wiring_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d wiring_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
+      WIRING_TEST_URL: postgres://postgres:ephemeral@127.0.0.1:5432/wiring_test
       VITE_CJS_IGNORE_WARNING: "true"
       FEATURE_REPORT_DIR: coverage/features
     steps:

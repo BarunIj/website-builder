@@ -174,6 +174,29 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f04",
+    RowControls: ({ run, disabled, item }) => {
+      const perform = (action: string) =>
+        run("POST", "/" + item.id + "/" + action, item, {
+          expectedVersion: item.version,
+        });
+      return (
+        <>
+          <button disabled={disabled} onClick={() => perform("analyze")}>
+            Review table access
+          </button>
+          {item.status === "planned" && (
+            <button disabled={disabled} onClick={() => perform("provision")}>
+              Provision database
+            </button>
+          )}
+          {item.status === "wired" && (
+            <button disabled={disabled} onClick={() => perform("notify")}>
+              Retry signed notification
+            </button>
+          )}
+        </>
+      );
+    },
     code: "R36-F04",
     label: "One-Click Postgres/Supabase/Auth Wiring",
     endpoint: "/api/v2/website_builder/one-click-postgres-supabase-auth-wiring",
@@ -182,7 +205,7 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
       provider: "supabase",
       authStrategy: "oauth_pkce",
       enableRls: true,
-      connectionUri: "postgres://user:pass@db.example.com:5432/app",
+      connectionUri: "secret://workspace",
       tables: ["users", "projects"],
     }),
   },
