@@ -104,6 +104,23 @@ interface FeatureEndpointMeta extends FeatureControls {
 export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   {
     key: "f01",
+    Toolbar: ({ run, disabled }) => (
+      <button disabled={disabled} onClick={() => run("POST", "/draft")}>
+        Draft locally
+      </button>
+    ),
+    RowControls: ({ run, disabled, item }) => (
+      <button
+        disabled={disabled}
+        onClick={() =>
+          run("POST", "/" + item.id + "/restore", item, {
+            expectedVersion: item.version,
+          })
+        }
+      >
+        Restore checkpoint
+      </button>
+    ),
     code: "R36-F01",
     label: "Local-First AI App Codegen",
     endpoint: "/api/v2/website_builder/local-first-full-stack-ai-app-codegen",
