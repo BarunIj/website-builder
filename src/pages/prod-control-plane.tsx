@@ -150,12 +150,24 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f03",
+    RowControls: ({ run, disabled, item, watchUrl, apiKey }) => (
+      <Selection
+        refresh={() => run()}
+        watchUrl={watchUrl}
+        apiKey={apiKey}
+        item={item}
+        disabled={disabled}
+        onChange={(action) => run("PATCH", "/" + item.id, item, action)}
+      />
+    ),
     code: "R36-F03",
     label: "AST-Tagged Visual Click-to-Edit",
     endpoint: "/api/v2/website_builder/ast-tagged-visual-click-to-edit-mode",
     defaultPayload: () => ({
       filePath: "src/pages/home.tsx",
       astNodeId: "dyad:home:hero-title",
+      source:
+        'export function Home(){return <h1 data-dyad-id="dyad:home:hero-title" title="Home">Home</h1>}',
       lamportClock: 1,
       operations: [{ prop: "className", nextValue: "text-3xl font-bold" }],
     }),
@@ -1869,3 +1881,141 @@ export function ProdControlPlanePage({
 }
 
 export default ProdControlPlanePage;
+
+function Selection({
+  refresh,
+  watchUrl,
+  apiKey,
+  item,
+  disabled,
+  onChange,
+}: {
+  item: { payload: unknown; version: number; id: string };
+  refresh: () => void;
+  watchUrl: string;
+  apiKey: string;
+  disabled: boolean;
+  onChange: (action: Record<string, unknown>) => void;
+}) {
+  const { document, vectorClock } = item.payload as {
+    document: {
+      digest: string;
+      props: Record<string, string>;
+      node: string;
+      source: string;
+    };
+    vectorClock: Record<string, number>;
+  };
+  const [active, select] = React.useState(false);
+  const [title, setTitle] = React.useState("");
+  const [live, setLive] = React.useState(false);
+  const [latest, setLatest] = React.useState(0);
+  React.useEffect(() => {
+    if (!apiKey || typeof WebSocket === "undefined") return;
+    const url = new URL(watchUrl, window.location.href);
+    if (
+      url.origin !== window.location.origin ||
+      !["http:", "https:"].includes(url.protocol)
+    )
+      return;
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    let disposed = false,
+      attempts = 0,
+      socket: WebSocket,
+      retry: number | undefined;
+    const connect = () => {
+      socket = new WebSocket(url);
+      socket.binaryType = "arraybuffer";
+      socket.onopen = () => {
+        if (!disposed) socket.send(new TextEncoder().encode(apiKey));
+      };
+      socket.onmessage = ({ data }) => {
+        if (disposed) return;
+        try {
+          const hint = JSON.parse(new TextDecoder().decode(data));
+          if (hint.id !== item.id || !Number.isSafeInteger(hint.version))
+            return socket.close();
+          setLive(true);
+          setLatest((n) => Math.max(n, hint.version));
+        } catch {
+          socket.close();
+        }
+      };
+      socket.onclose = ({ code }) => {
+        if (disposed) return;
+        setLive(false);
+        if (code !== 1008 && attempts < 3)
+          retry = window.setTimeout(connect, 250 * 2 ** attempts++);
+      };
+    };
+    connect();
+    return () => {
+      disposed = true;
+      window.clearTimeout(retry);
+      socket.close();
+    };
+  }, [watchUrl, apiKey, item.id]);
+  if (!document) return null;
+  return (
+    <section aria-label="Component preview">
+      <span role="status">
+        {live ? "Live updates connected" : "Refresh to check for updates"}
+      </span>
+      {latest > item.version && (
+        <button
+          disabled={disabled}
+          onClick={() => {
+            select(false);
+            refresh();
+          }}
+        >
+          Load newer revision
+        </button>
+      )}
+      <button
+        disabled={disabled}
+        onClick={() => {
+          select(true);
+          setTitle(document.props.title ?? "");
+        }}
+      >
+        Select {document.node} · {document.props.title}
+      </button>
+      {active && (
+        <>
+          <label>
+            Component title
+            <input value={title} onChange={(e) => setTitle(e.target.value)} />
+          </label>
+          <button
+            disabled={disabled}
+            onClick={() =>
+              onChange({
+                digest: document.digest,
+                vectorClock,
+                operations: [
+                  {
+                    prop: "title",
+                    nextValue: title,
+                    previousValue: document.props.title,
+                  },
+                ],
+              })
+            }
+          >
+            Apply edit
+          </button>
+        </>
+      )}
+      <button
+        disabled={disabled}
+        onClick={() =>
+          onChange({ digest: document.digest, vectorClock, undo: true })
+        }
+      >
+        Undo edit
+      </button>
+      <pre>{document.source}</pre>
+    </section>
+  );
+}
