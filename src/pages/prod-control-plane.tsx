@@ -309,6 +309,7 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f09",
+    deleteLabel: "Revoke",
     code: "R36-F09",
     label: "R22 Authzed ReBAC & Tenant Isolation",
     endpoint: "/api/v2/website_builder/r22-authzed-rebac-tenant-isolation",
@@ -323,7 +324,7 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
           relation: "owner",
           objectType: "project",
           objectId: "proj_1",
-          objectTenantId: "tenant_alpha",
+          objectTenantId: "one",
         },
       ],
     }),
