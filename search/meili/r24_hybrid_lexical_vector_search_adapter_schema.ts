@@ -11,6 +11,7 @@ export const HybridSearchStatusSchema = z.enum([
 
 export const SearchDocInputSchema = z.object({
   docId: z.string().min(1).max(256),
+  readers: z.array(z.string().trim().min(1).max(128)).max(100).optional(),
   title: z.string().min(1).max(512),
   content: z.string().min(1).max(100_000),
   embedding: z.array(z.number().finite()).min(1).max(4096).optional(),

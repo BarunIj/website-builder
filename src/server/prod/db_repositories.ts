@@ -1055,6 +1055,7 @@ export interface SearchDocumentRow {
   updatedAt: number;
 }
 
+export class SearchOwnershipError extends Error {}
 export class DrizzleSearchDocumentRepository {
   constructor(private readonly db: ProdDb) {}
 
@@ -1064,6 +1065,7 @@ export class DrizzleSearchDocumentRepository {
     title: string;
     content: string;
     tokens: string[];
+    access?: { owner: string; readers: string[]; batch: string };
     embedding: number[];
     metadata?: Record<string, unknown>;
     nowMs?: number;
@@ -1083,7 +1085,28 @@ export class DrizzleSearchDocumentRepository {
 
     const tokensJson = JSON.stringify(params.tokens);
     const embeddingJson = JSON.stringify(params.embedding);
-    const metadataJson = JSON.stringify(params.metadata ?? {});
+    // Existing client metadata was always a JSON object. The tuple below is
+    // server-authored, so legacy metadata cannot impersonate a grant.
+    const metadataJson = JSON.stringify(
+      params.access
+        ? [
+            "acl1",
+            params.access.owner,
+            params.access.readers,
+            params.access.batch,
+            params.metadata ?? {},
+          ]
+        : (params.metadata ?? {}),
+    );
+    if (existing && params.access) {
+      const acl: unknown = JSON.parse(existing.metadataJson);
+      if (
+        !Array.isArray(acl) ||
+        acl[0] !== "acl1" ||
+        acl[1] !== params.access.owner
+      )
+        throw new SearchOwnershipError();
+    }
 
     if (existing) {
       this.db
@@ -1132,6 +1155,40 @@ export class DrizzleSearchDocumentRepository {
     return row;
   }
 
+  listVisible(tenantId: string, actorId: string): SearchDocumentRow[] {
+    const d = schema.websiteBuilderF14SearchDocuments;
+    // Apply grants before pagination, BM25 document frequencies and ANN ranking.
+    return this.db
+      .select()
+      .from(d)
+      .where(
+        and(
+          eq(d.tenantId, tenantId),
+          sql`json_extract(${d.metadataJson}, '$[0]') = 'acl1'
+         AND (json_extract(${d.metadataJson}, '$[1]') = ${actorId}
+         OR EXISTS (SELECT 1 FROM json_each(${d.metadataJson}, '$[2]') WHERE value = ${actorId}))`,
+        ),
+      )
+      .orderBy(desc(d.updatedAt), asc(d.docId))
+      .limit(2000)
+      .all()
+      .map((row) => ({
+        ...row,
+        metadataJson: JSON.stringify(JSON.parse(row.metadataJson)[4]),
+      }));
+  }
+  retireBatch(tenantId: string, actorId: string, batch: string) {
+    const d = schema.websiteBuilderF14SearchDocuments;
+    return this.db
+      .delete(d)
+      .where(
+        and(
+          eq(d.tenantId, tenantId),
+          sql`json_extract(${d.metadataJson}, '$[0]') = 'acl1' AND json_extract(${d.metadataJson}, '$[1]') = ${actorId} AND json_extract(${d.metadataJson}, '$[3]') = ${batch}`,
+        ),
+      )
+      .run();
+  }
   listByTenant(tenantId: string, limit = 500): SearchDocumentRow[] {
     return this.db
       .select()

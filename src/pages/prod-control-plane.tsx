@@ -443,6 +443,26 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f14",
+    Toolbar: function Search({ run, disabled }) {
+      const [query, setQuery] = React.useState("");
+      return (
+        <>
+          <label>
+            Search authorized documents
+            <input value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+          <button
+            type="button"
+            disabled={disabled || !query.trim()}
+            onClick={() =>
+              run("POST", "/search", undefined, { query: query.trim() })
+            }
+          >
+            Search documents
+          </button>
+        </>
+      );
+    },
     code: "R36-F14",
     label: "R24 Hybrid Lexical-Vector Search Adapter",
     endpoint:

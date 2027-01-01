@@ -41,3 +41,43 @@ it("rejects client-injected outages and fabricated completion status without cha
     f.close();
   }
 });
+it("checks grants before ranking and revokes stale searches and document batches atomically", async () => {
+  const f = await openFixture(createF14Module, ":memory:");
+  try {
+    const other = await f.credential("one", "admin", "bob");
+    const upload = (readers: string[], key: string, actor = f.owner) =>
+      f.call(
+        "POST",
+        "",
+        { ...input, documents: [{ ...input.documents[0], readers }] },
+        actor,
+        { "idempotency-key": key },
+      );
+    const search = async (token: string) =>
+      (await f.call("POST", "/search", { query: "billing" }, token)).json();
+    const a = (await (await upload(["bob"], "one")).json()) as {
+      record: { id: string };
+    };
+    expect(await search(other)).toMatchObject({
+      totalIndexed: 1,
+      hits: [{ docId: "d1" }],
+    });
+    expect((await upload([], "bad", other)).status).toBe(403);
+    const b = (await (await upload([], "two")).json()) as {
+      record: { id: string };
+    };
+    expect(await search(other)).toMatchObject({ totalIndexed: 0, hits: [] });
+    expect(
+      await (await f.call("GET", "", undefined, other)).text(),
+    ).not.toContain("Billing");
+    const del = (id: string, token: string) =>
+      f.call("DELETE", "/" + id, undefined, token, { "if-match": '"1"' });
+    expect((await del(b.record.id, other)).status).toBe(403);
+    expect((await del(a.record.id, f.owner)).status).toBe(200);
+    expect(await search(f.owner)).toMatchObject({ totalIndexed: 1 });
+    expect((await del(b.record.id, f.owner)).status).toBe(200);
+    expect(await search(f.owner)).toMatchObject({ totalIndexed: 0, hits: [] });
+  } finally {
+    f.close();
+  }
+});

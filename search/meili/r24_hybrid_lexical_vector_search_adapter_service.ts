@@ -1,4 +1,5 @@
 import {
+  SearchOwnershipError,
   type DrizzleFeatureStateRepository,
   type DrizzleSearchDocumentRepository,
   type DrizzleUsageLedgerRepository,
@@ -46,6 +47,7 @@ export interface HybridSearchServiceOptions {
 
 interface PersistedSearchCheckpointPayload {
   contract: typeof HYBRID_SEARCH_CONTRACT;
+  owner: string;
   indexName: string;
   status: HybridSearchStatus;
   indexedCount: number;
@@ -247,6 +249,11 @@ export class R24HybridLexicalVectorSearchService {
           if (this.searchDocs) {
             this.searchDocs.upsertDocument({
               tenantId: params.tenantId,
+              access: {
+                owner: params.actorId,
+                readers: doc.readers ?? [],
+                batch: sha256Checksum(params.idempotencyKey),
+              },
               docId: doc.docId,
               title: doc.title,
               content: doc.content,
@@ -268,7 +275,7 @@ export class R24HybridLexicalVectorSearchService {
 
         const tenantDocs = this.searchDocs
           ? this.searchDocs
-              .listByTenant(params.tenantId)
+              .listVisible(params.tenantId, params.actorId)
               .map(rowToIndexDocument)
           : preparedDocs;
         totalIndexed = tenantDocs.length;
@@ -284,6 +291,7 @@ export class R24HybridLexicalVectorSearchService {
         }
         this.breaker.recordSuccess(params.tenantId);
       } catch (err: unknown) {
+        if (err instanceof SearchOwnershipError) throw err;
         this.breaker.recordFailure(params.tenantId);
         degraded = true;
         status = "degraded_fallback";
@@ -312,6 +320,7 @@ export class R24HybridLexicalVectorSearchService {
     });
 
     const payload: PersistedSearchCheckpointPayload = {
+      owner: params.actorId,
       contract: HYBRID_SEARCH_CONTRACT,
       indexName: parsed.indexName,
       status,
@@ -390,7 +399,7 @@ export class R24HybridLexicalVectorSearchService {
     const parsed = HybridSearchQuerySchema.parse(params.input);
 
     const rows = this.searchDocs
-      ? this.searchDocs.listByTenant(params.tenantId)
+      ? this.searchDocs.listVisible(params.tenantId, params.actorId)
       : [];
     const documents = rows.map(rowToIndexDocument);
 
