@@ -40,3 +40,57 @@ it("rejects client-injected outages and fabricated completion status without cha
     f.close();
   }
 });
+
+import { createF10Module } from "../../src/server/prod/routes/f10_route";
+it("streams a provider edit, discards caller-provided replacements and never saves a truncated patch", async () => {
+  const request = { ...input, targetModel: "gpt-5-codex" };
+  let calls = 0;
+  const transport: typeof fetch = async (_url, options) => {
+    expect(JSON.parse(String(options?.body)).max_tokens).toBe(512);
+    expect(options?.signal).toBeDefined();
+    calls++;
+    const chunks = ['{"patchedContent":"new', ' source"}']
+      .map(
+        (content) =>
+          "data: " +
+          JSON.stringify({ choices: [{ delta: { content } }] }) +
+          "\n\n",
+      )
+      .join("");
+    return new Response(chunks + (calls === 1 ? "data: [DONE]\n\n" : ""), {
+      headers: { "content-type": "text/event-stream" },
+    });
+  };
+  const f = await openFixture(
+    (db) =>
+      createF02Module(
+        db,
+        createF10Module(
+          db,
+          {
+            endpoint: "https://r38.invalid/v1",
+            key: "test-only",
+            providers: ["openai"],
+          },
+          transport,
+        ),
+      ),
+    ":memory:",
+  );
+  try {
+    const ok = await (await f.call("POST", "/generate", request)).text();
+    expect(ok).toContain("event: progress");
+    expect(ok).toContain("+new source");
+    expect((await f.call("POST", "/generate", request)).status).toBe(409);
+    const failed = await f.call("POST", "/generate", request, f.owner, {
+      "idempotency-key": "again",
+    });
+    expect(await failed.text()).toContain("GENERATION_INCOMPLETE");
+    expect(
+      ((await (await f.call("GET")).json()) as { items: unknown[] }).items,
+    ).toHaveLength(1);
+    expect(calls).toBe(2);
+  } finally {
+    f.close();
+  }
+});

@@ -133,6 +133,15 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f02",
+    Toolbar: ({ run, disabled }) => (
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => run("POST", "/generate")}
+      >
+        Generate diff
+      </button>
+    ),
     code: "R36-F02",
     label: "R38 Multi-Model Coding Router & Diffs",
     endpoint: "/api/v2/website_builder/r38-multi-model-coding-router-diffs",
