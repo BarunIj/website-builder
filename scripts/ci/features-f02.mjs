@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 export async function afterDelete({ page, refresh }) {
   const editor = page.locator("textarea").first();
   const input = JSON.parse(await editor.inputValue());
-  for (const targetModel of ["gemini-2.5-pro", "qwen3-coder-32b"]) {
+  for (const targetModel of ["gemini-2.5-flash", "qwen3-coder-32b"]) {
     await editor.fill(
       JSON.stringify({
         ...input,

@@ -4,6 +4,7 @@ export const R38TargetModelSchema = z.enum([
   "claude-sonnet-4",
   "gpt-5-codex",
   "gemini-2.5-pro",
+  "gemini-2.5-flash",
   "qwen3-coder-32b",
 ]);
 
