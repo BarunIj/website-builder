@@ -75,6 +75,11 @@ try {
     const code = (await tab.innerText()).split(":")[0];
     // A 32-request load probe for one module must not drain a sibling's tenant bucket.
     const scenario = scenarios.get(code);
+    // Report imports require measured HTTP samples and tenant probes before creation.
+    if (scenario?.verifyReport) {
+      await scenario.verifyReport({ page, origin, issue, peer, reportDir });
+      continue;
+    }
     const key = issue(scenario?.tenant ?? code);
     const password = page.getByLabel("API key", { exact: true });
     const refresh = page.getByRole("button", { name: "Refresh", exact: true });
