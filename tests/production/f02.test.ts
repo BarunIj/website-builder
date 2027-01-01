@@ -94,3 +94,83 @@ it("streams a provider edit, discards caller-provided replacements and never sav
     f.close();
   }
 });
+
+it("aborts the upstream generation on disconnect before writing a partial diff", async () => {
+  let abortSeen!: () => void;
+  const disconnected = new Promise<void>((resolve) => {
+    abortSeen = resolve;
+  });
+  const transport: typeof fetch = async (_url, init) => {
+    const signal = init?.signal;
+    if (!signal) throw Error("No upstream cancellation signal");
+    return new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          signal.addEventListener(
+            "abort",
+            () => {
+              abortSeen();
+              controller.error(new Error("Disconnected"));
+            },
+            { once: true },
+          );
+          controller.enqueue(
+            new TextEncoder().encode(
+              "data: " +
+                JSON.stringify({
+                  choices: [{ delta: { content: '{"patchedContent":"part' } }],
+                }) +
+                "\n\n",
+            ),
+          );
+        },
+      }),
+      { headers: { "content-type": "text/event-stream" } },
+    );
+  };
+  const f = await openFixture(
+    (db) =>
+      createF02Module(
+        db,
+        createF10Module(
+          db,
+          {
+            endpoint: "https://r38.invalid/v1",
+            key: "private",
+            providers: ["openai"],
+          },
+          transport,
+        ),
+      ),
+    ":memory:",
+  );
+  try {
+    const controller = new AbortController();
+    const response = await fetch(f.origin + f.base + "/generate", {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        "idempotency-key": "interrupt",
+        "x-api-key": f.owner,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(input),
+    });
+    expect(response.status).toBe(200);
+    const reader = response.body!.getReader();
+    const first = await reader.read();
+    expect(new TextDecoder().decode(first.value)).toContain("event: progress");
+    controller.abort();
+    await disconnected;
+    expect((await (await f.call("GET")).json()).items).toHaveLength(0);
+    expect(
+      (
+        await f.call("POST", "/generate", input, f.owner, {
+          "idempotency-key": "interrupt",
+        })
+      ).status,
+    ).toBe(409);
+  } finally {
+    f.close();
+  }
+});
