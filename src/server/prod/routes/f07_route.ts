@@ -165,7 +165,7 @@ export function createF07Module(
       };
       try {
         let raw: string, signature: string;
-        if ("receipt" in data) {
+        if ("receipt" in data && typeof data.receipt === "string") {
           const header = request.headers["x-signature-sha256"];
           if (
             row.status !== "submitted" ||
