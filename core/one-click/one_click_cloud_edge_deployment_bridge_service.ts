@@ -72,6 +72,7 @@ export interface OneClickCloudEdgeDeploymentBridgeServiceOptions {
   webhookSigningSecret?: string;
   adapter?: CloudEdgeDeployAdapter;
   breaker?: TenantCircuitBreaker;
+  requireReceipt?: boolean;
   durableQueue?: DrizzleDurableQueueRepository;
   retryBaseMs?: number;
 }
@@ -79,6 +80,7 @@ export interface OneClickCloudEdgeDeploymentBridgeServiceOptions {
 export class OneClickCloudEdgeDeploymentBridgeService {
   private readonly adapter: CloudEdgeDeployAdapter;
   private readonly breaker: TenantCircuitBreaker;
+  private readonly requireReceipt: boolean;
   private readonly durableQueue?: DrizzleDurableQueueRepository;
   private readonly retryBaseMs: number;
   private readonly configuredWebhookSigningSecret?: string;
@@ -91,6 +93,7 @@ export class OneClickCloudEdgeDeploymentBridgeService {
     this.configuredWebhookSigningSecret = options?.webhookSigningSecret;
     this.adapter = options?.adapter ?? new DefaultCloudEdgeDeployAdapter();
     this.breaker = options?.breaker ?? new TenantCircuitBreaker();
+    this.requireReceipt = options?.requireReceipt === true;
     this.durableQueue = options?.durableQueue;
     this.retryBaseMs = options?.retryBaseMs ?? 250;
   }
@@ -275,7 +278,7 @@ export class OneClickCloudEdgeDeploymentBridgeService {
     const { row, deduplicated } = this.repo.create({
       tenantId: params.tenantId,
       idempotencyKey: params.idempotencyKey,
-      status,
+      status: this.requireReceipt && status === "deployed" ? "queued" : status,
       payload,
     });
 

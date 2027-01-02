@@ -316,6 +316,18 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f07",
+    RowControls: ({ run, disabled, item }) => (
+      <button
+        disabled={disabled}
+        onClick={() =>
+          run("POST", "/" + item.id + "/dispatch", item, {
+            expectedVersion: item.version,
+          })
+        }
+      >
+        Dispatch deployment
+      </button>
+    ),
     code: "R36-F07",
     label: "One-Click Cloud/Edge Deployment Bridge",
     endpoint: "/api/v2/website_builder/one-click-cloud-edge-deployment-bridge",

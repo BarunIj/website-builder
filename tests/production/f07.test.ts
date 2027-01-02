@@ -37,3 +37,64 @@ it("rejects client-injected outages and fabricated completion status without cha
     f.close();
   }
 });
+import { hmacSha256Hex } from "../../src/server/prod/runtime_primitives";
+it("keeps a failed delivery pending, binds the signed receipt and prevents replay", async () => {
+  const secret = "k".repeat(40);
+  let mode = "unsigned",
+    calls = 0;
+  const f = await openFixture(
+    (db) =>
+      createF07Module(
+        db,
+        { url: "https://edge.example/dispatch", token: "private", secret },
+        async (_, init) => {
+          calls++;
+          expect((init.headers as Record<string, string>).authorization).toBe(
+            "Bearer private",
+          );
+          const { tenantId, deploymentId, deploymentDigest } = JSON.parse(
+            String(init.body),
+          );
+          const raw = JSON.stringify({
+            tenantId,
+            deploymentId: mode === "wrong" ? "other" : deploymentId,
+            deploymentDigest,
+            status: "deployed",
+            deploymentUrl: "https://site.example/",
+          });
+          return new Response(raw, {
+            headers: {
+              "x-signature-sha256":
+                mode === "unsigned" ? "0" : hmacSha256Hex(raw, secret),
+            },
+          });
+        },
+      ),
+    ":memory:",
+  );
+  try {
+    const { record } = await (await f.call("POST", "", input)).json();
+    expect(record.status).toBe("queued");
+    const dispatch = (key = f.owner) =>
+      f.call(
+        "POST",
+        "/" + record.id + "/dispatch",
+        { expectedVersion: 1 },
+        key,
+      );
+    expect((await dispatch(f.viewer)).status).toBe(403);
+    expect((await dispatch(f.peer)).status).toBe(409);
+    expect((await dispatch()).status).toBe(502);
+    mode = "wrong";
+    expect((await dispatch()).status).toBe(502);
+    mode = "ok";
+    expect((await dispatch()).status).toBe(200);
+    expect((await dispatch()).status).toBe(409);
+    expect(calls).toBe(3);
+    expect(
+      (await (await f.call("GET", "/" + record.id)).json()).record.status,
+    ).toBe("deployed");
+  } finally {
+    f.close();
+  }
+});

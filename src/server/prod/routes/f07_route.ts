@@ -1,3 +1,7 @@
+import { admin } from "../feature_http";
+import { z } from "zod";
+import { HttpError } from "../module_registry";
+import { verifyWebhookSignature } from "../../../../core/one-click/one_click_cloud_edge_deployment_bridge_adapter";
 import { websiteBuilderCoreF07StateF07 as table } from "../../../db/prod_schema";
 import {
   DrizzleDurableQueueRepository,
@@ -16,11 +20,22 @@ import { and, eq, sql } from "drizzle-orm";
 import { websiteBuilderF07DurableQueue as queue } from "../../../db/prod_schema";
 
 // Submitting a deployment persists a queue item. Delivery requires a separate authenticated worker. A queued job is not a deployment receipt.
-export function createF07Module(db: ProdDb): FeatureModule {
+export function createF07Module(
+  db: ProdDb,
+  config: { url?: string; token?: string; secret?: string } = {
+    url: process.env.EDGE_DISPATCH_URL,
+    token: process.env.EDGE_DISPATCH_TOKEN,
+    secret: process.env.EDGE_CALLBACK_SECRET,
+  },
+  send: (url: string, init: RequestInit) => Promise<Response> = fetch,
+): FeatureModule {
   const service = new OneClickCloudEdgeDeploymentBridgeService(
     new DrizzleFeatureStateRepository(db, table),
     new DrizzleUsageLedgerRepository(db),
-    { durableQueue: new DrizzleDurableQueueRepository(db) },
+    {
+      requireReceipt: true,
+      durableQueue: new DrizzleDurableQueueRepository(db),
+    },
   );
   const mounted = featureHttp({
     db,
@@ -69,5 +84,142 @@ export function createF07Module(db: ProdDb): FeatureModule {
       };
     },
   });
-  return mounted;
+  return {
+    ...mounted,
+    async handle(request) {
+      const route = /^\/([\w-]{1,128})\/dispatch$/.exec(request.path);
+      if (!route || request.method !== "POST") return mounted.handle(request);
+      admin(request.principal);
+      if (request.url.search)
+        throw new HttpError(400, "INVALID_QUERY", "No query expected");
+      const { expectedVersion } = z
+        .object({ expectedVersion: z.number().int().positive() })
+        .strict()
+        .parse(request.body);
+      const { tenantId, actorId } = request.principal,
+        id = route[1];
+      const repo = new DrizzleFeatureStateRepository(db, table);
+      const conflict = () =>
+        new HttpError(409, "STALE", "Refresh the current record");
+      const read = () => {
+        const row = repo.findById(tenantId, id);
+        if (!row || row.version !== expectedVersion) throw conflict();
+        return row;
+      };
+      const row = read(),
+        p = JSON.parse(row.payloadJson);
+      const { url, token, secret } = config;
+      if (
+        !url ||
+        !URL.canParse(url) ||
+        new URL(url).protocol !== "https:" ||
+        new URL(url).username ||
+        new URL(url).password ||
+        !token?.trim() ||
+        !secret ||
+        secret.length < 32 ||
+        secret === token
+      )
+        throw new HttpError(503, "UNCONFIGURED", "Provider is unavailable");
+      const job = db
+        .select()
+        .from(queue)
+        .where(
+          and(
+            eq(queue.tenantId, tenantId),
+            eq(queue.status, "pending"),
+            sql`json_extract(${queue.payloadJson}, '$.deploymentId') = ${id}`,
+          ),
+        )
+        .get();
+      if (
+        !job ||
+        p.degraded ||
+        JSON.parse(job.payloadJson).deploymentDigest !== p.deploymentDigest
+      )
+        throw conflict();
+      const payload = {
+        tenantId,
+        deploymentId: id,
+        projectId: p.projectId,
+        targetProvider: p.targetProvider,
+        region: p.region,
+        artifactDigest: p.artifactDigest,
+        deploymentDigest: p.deploymentDigest,
+      };
+      try {
+        const response = await send(url, {
+          method: "POST",
+          redirect: "error",
+          signal: AbortSignal.timeout(10000),
+          headers: {
+            "content-type": "application/json",
+            authorization: "Bearer " + token,
+            "idempotency-key": tenantId + "-" + id,
+          },
+          body: JSON.stringify(payload),
+        });
+        if (!response.ok || !response.body) throw new Error();
+        const parts: Uint8Array[] = [];
+        let size = 0;
+        const reader = response.body.getReader();
+        for (;;) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          size += chunk.value.length;
+          if (size > 65536) {
+            await reader.cancel();
+            throw new Error();
+          }
+          parts.push(chunk.value);
+        }
+        const raw = Buffer.concat(parts).toString("utf8");
+        if (
+          !verifyWebhookSignature(
+            raw,
+            response.headers.get("x-signature-sha256") ?? "",
+            secret,
+          )
+        )
+          throw new Error();
+        const receipt = z
+          .object({
+            tenantId: z.literal(tenantId),
+            deploymentId: z.literal(id),
+            deploymentDigest: z.literal(String(p.deploymentDigest)),
+            status: z.literal("deployed"),
+            deploymentUrl: z.string().url().startsWith("https://"),
+          })
+          .strict()
+          .parse(JSON.parse(raw));
+        return db.transaction(() => {
+          read();
+          const current = new DrizzleDurableQueueRepository(db);
+          if (current.findById(tenantId, job.id)?.status !== "pending")
+            throw conflict();
+          const updated = repo.updateWithOptimisticLock({
+            tenantId,
+            id,
+            expectedVersion,
+            status: receipt.status,
+            payload: {
+              ...p,
+              deploymentUrl: receipt.deploymentUrl,
+              dispatchedBy: actorId,
+              receipt,
+            },
+          });
+          if (!updated || !current.ack(tenantId, job.id)) throw conflict();
+          return { status: 200, body: { receipt, version: updated.version } };
+        });
+      } catch (error) {
+        if (error instanceof HttpError) throw error;
+        throw new HttpError(
+          502,
+          "INVALID_RECEIPT",
+          "Provider returned no valid receipt",
+        );
+      }
+    },
+  };
 }
