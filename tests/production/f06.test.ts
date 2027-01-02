@@ -48,7 +48,7 @@ it("rejects client-injected outages and fabricated completion status without cha
   }
 });
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 it("compares real remote commits, preserves a safe ref on rollback and removes temporary worktrees", async () => {
@@ -70,6 +70,7 @@ it("compares real remote commits, preserves a safe ref on rollback and removes t
   git("commit", "-qam", "Changed");
   const second = git("rev-parse", "HEAD");
   git("clone", "-q", dir, root);
+  writeFileSync(join(root, "site"), "uncommitted work");
   let change: object | undefined,
     creates = 0;
   const f = await openFixture(
@@ -131,6 +132,11 @@ it("compares real remote commits, preserves a safe ref on rollback and removes t
       if (operation === "pr_sync") {
         const publish = () =>
           f.call("POST", "/" + record.id + "/publish", { expectedVersion: 2 });
+        git("update-ref", "refs/heads/main", second, first);
+        expect((await publish()).status).toBe(409);
+        expect(git("branch", "--list", local.branch)).toBe("");
+        expect(creates).toBe(0);
+        git("update-ref", "refs/heads/main", first, second);
         expect((await publish()).status).toBe(502);
         expect(git("rev-parse", "refs/heads/" + local.branch)).toBe(
           local.commit,
@@ -145,6 +151,7 @@ it("compares real remote commits, preserves a safe ref on rollback and removes t
         409,
       );
     }
+    expect(readFileSync(join(root, "site"), "utf8")).toBe("uncommitted work");
     expect(git("-C", root, "worktree", "list").split("\n")).toHaveLength(1);
     expect(git("rev-parse", "HEAD")).toBe(second);
   } finally {
