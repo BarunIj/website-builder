@@ -352,6 +352,18 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f08",
+    RowControls: ({ run, disabled, item }) => (
+      <button
+        disabled={disabled}
+        onClick={() =>
+          run("POST", "/" + item.id + "/render", item, {
+            expectedVersion: item.version,
+          })
+        }
+      >
+        Render in isolation
+      </button>
+    ),
     code: "R36-F08",
     label: "Reusable Component & Starter Registry",
     endpoint: "/api/v2/website_builder/reusable-component-starter-registry",

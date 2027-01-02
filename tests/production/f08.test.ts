@@ -36,3 +36,49 @@ it("rejects client-injected outages and fabricated completion status without cha
     f.close();
   }
 });
+it("limits rendering to an authenticated isolated endpoint and requires matching revision and quotas", async () => {
+  let mode = "quota",
+    calls = 0;
+  const f = await openFixture(
+    (db) =>
+      createF08Module(
+        db,
+        { url: "https://isolated.example/render", token: "private" },
+        async (_, init) => {
+          calls++;
+          expect((init.headers as Record<string, string>).authorization).toBe(
+            "Bearer private",
+          );
+          const { tenantId, packageId, version, digest, source, network } =
+            JSON.parse(String(init.body));
+          expect(source).toBe(input.bundleSource);
+          expect(network).toBe(false);
+          return Response.json({
+            tenantId,
+            packageId,
+            version,
+            digest: mode === "wrong" ? "invalid" : digest,
+            text: "Heading",
+            cpuMs: mode === "quota" ? 99999 : 2,
+            memoryMb: 4,
+          });
+        },
+      ),
+    ":memory:",
+  );
+  try {
+    const { record } = await (await f.call("POST", "", input)).json();
+    const render = (key = f.owner) =>
+      f.call("POST", "/" + record.id + "/render", { expectedVersion: 1 }, key);
+    expect((await render(f.viewer)).status).toBe(403);
+    expect((await render(f.peer)).status).toBe(409);
+    expect((await render()).status).toBe(502);
+    mode = "wrong";
+    expect((await render()).status).toBe(502);
+    mode = "ok";
+    expect((await (await render()).json()).receipt.text).toBe("Heading");
+    expect(calls).toBe(3);
+  } finally {
+    f.close();
+  }
+});
