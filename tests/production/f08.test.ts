@@ -68,8 +68,24 @@ it("limits rendering to an authenticated isolated endpoint and requires matching
   );
   try {
     const { record } = await (await f.call("POST", "", input)).json();
+    const install = (key = f.owner) =>
+      f.call("POST", "/" + record.id + "/install", { expectedVersion: 1 }, key);
+    expect((await install(f.viewer)).status).toBe(403);
+    expect((await install(f.peer)).status).toBe(409);
+    expect((await (await install()).json()).installation.capabilities).toEqual([
+      "dom-read",
+    ]);
+    expect((await install()).status).toBe(409);
+    expect(
+      (
+        await f.call("PATCH", "/" + record.id, {
+          expectedVersion: 2,
+          cpuQuotaMs: 50,
+        })
+      ).status,
+    ).toBe(409);
     const render = (key = f.owner) =>
-      f.call("POST", "/" + record.id + "/render", { expectedVersion: 1 }, key);
+      f.call("POST", "/" + record.id + "/render", { expectedVersion: 2 }, key);
     expect((await render(f.viewer)).status).toBe(403);
     expect((await render(f.peer)).status).toBe(409);
     expect((await render()).status).toBe(502);
@@ -77,6 +93,20 @@ it("limits rendering to an authenticated isolated endpoint and requires matching
     expect((await render()).status).toBe(502);
     mode = "ok";
     expect((await (await render()).json()).receipt.text).toBe("Heading");
+    expect(
+      (
+        await f.call("POST", "/" + record.id + "/uninstall", {
+          expectedVersion: 2,
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await f.call("POST", "/" + record.id + "/render", {
+          expectedVersion: 3,
+        })
+      ).status,
+    ).toBe(409);
     expect(calls).toBe(3);
   } finally {
     f.close();

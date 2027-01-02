@@ -352,18 +352,26 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f08",
-    RowControls: ({ run, disabled, item }) => (
-      <button
-        disabled={disabled}
-        onClick={() =>
-          run("POST", "/" + item.id + "/render", item, {
-            expectedVersion: item.version,
-          })
-        }
-      >
-        Render in isolation
-      </button>
-    ),
+    RowControls: ({ run, disabled, item }) => {
+      const act = (name: string) =>
+        run("POST", "/" + item.id + "/" + name, item, {
+          expectedVersion: item.version,
+        });
+      return item.status === "installed" ? (
+        <>
+          <button disabled={disabled} onClick={() => act("render")}>
+            Render in isolation
+          </button>
+          <button disabled={disabled} onClick={() => act("uninstall")}>
+            Uninstall component
+          </button>
+        </>
+      ) : (
+        <button disabled={disabled} onClick={() => act("install")}>
+          Install component
+        </button>
+      );
+    },
     code: "R36-F08",
     label: "Reusable Component & Starter Registry",
     endpoint: "/api/v2/website_builder/reusable-component-starter-registry",

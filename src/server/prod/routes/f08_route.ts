@@ -13,7 +13,10 @@ import {
   ReusableRegistryCreateSchema,
   ReusableRegistryPatchSchema,
 } from "../../../../core/reusable/reusable_component_starter_registry_schema";
-import { isSandboxPolicyViolationError } from "../../../../core/reusable/reusable_component_starter_registry_adapter";
+import {
+  DefaultReusableRegistryAdapter,
+  isSandboxPolicyViolationError,
+} from "../../../../core/reusable/reusable_component_starter_registry_adapter";
 import { HttpError } from "../module_registry";
 import { sha256Checksum } from "../runtime_primitives";
 
@@ -55,7 +58,19 @@ export function createF08Module(
         throw err;
       }
     },
-    update: (args) => service.update(args),
+    update: (args) => {
+      const existing = new DrizzleFeatureStateRepository(db, table).findById(
+        args.tenantId,
+        args.id,
+      );
+      if (existing && JSON.parse(existing.payloadJson).installation)
+        throw new HttpError(
+          409,
+          "INSTALLED",
+          "Uninstall before changing the manifest",
+        );
+      return service.update(args);
+    },
     remove: (args) => service.softDelete(args),
     view(row) {
       const payload = JSON.parse(row.payloadJson);
@@ -68,13 +83,20 @@ export function createF08Module(
           "BUNDLE_INTEGRITY",
           "Stored component failed integrity verification",
         );
-      return { id: row.id, version: row.version, status: row.status, payload };
+      return {
+        id: row.id,
+        version: row.version,
+        status: payload.installation ? "installed" : row.status,
+        payload,
+      };
     },
   });
   return {
     ...mounted,
     async handle(request) {
-      const route = /^\/([\w-]{1,128})\/render$/.exec(request.path);
+      const route = /^\/([\w-]{1,128})\/(install|uninstall|render)$/.exec(
+        request.path,
+      );
       if (!route || request.method !== "POST") return mounted.handle(request);
       admin(request.principal);
       if (request.url.search)
@@ -95,6 +117,64 @@ export function createF08Module(
       };
       const row = read(),
         p = JSON.parse(row.payloadJson);
+      if (
+        row.status !== "published" ||
+        !p.sandboxValidated ||
+        p.degradedFallback ||
+        typeof p.bundleSource !== "string" ||
+        sha256Checksum(p.bundleSource) !== p.bundleIntegrityDigest
+      )
+        throw conflict();
+      const manifest = ReusableRegistryCreateSchema.parse(p);
+      const compiled = new DefaultReusableRegistryAdapter().validateAndCompile(
+        manifest,
+      );
+      if (
+        compiled.manifestChecksum !== p.manifestChecksum ||
+        compiled.abiLensChecksum !== p.abiLensChecksum
+      )
+        throw conflict();
+      const action = route[2];
+      if (action !== "render") {
+        if ((action === "install") === Boolean(p.installation))
+          throw conflict();
+        const installation =
+          action === "install"
+            ? {
+                actorId,
+                manifestChecksum: compiled.manifestChecksum,
+                capabilities: compiled.capabilities,
+              }
+            : null;
+        return db.transaction(() => {
+          const updated = repo.updateWithOptimisticLock({
+            tenantId,
+            id,
+            expectedVersion,
+            payload: { ...p, installation },
+          });
+          if (!updated) throw conflict();
+          new DrizzleUsageLedgerRepository(db).record({
+            tenantId,
+            actorId,
+            featureId: "R36-F08",
+            operation: action,
+            units: 1,
+            latencyMs: 0,
+            statusCode: 200,
+          });
+          return {
+            status: 200,
+            body: { installation, version: updated.version },
+          };
+        });
+      }
+      if (
+        p.installation?.manifestChecksum !== compiled.manifestChecksum ||
+        JSON.stringify(p.installation.capabilities) !==
+          JSON.stringify(compiled.capabilities)
+      )
+        throw conflict();
       const { url, token } = config;
       if (
         !url ||
@@ -105,15 +185,6 @@ export function createF08Module(
         !token?.trim()
       )
         throw new HttpError(503, "UNCONFIGURED", "Provider is unavailable");
-      if (
-        row.status !== "published" ||
-        !p.sandboxValidated ||
-        p.degradedFallback ||
-        typeof p.bundleSource !== "string" ||
-        sha256Checksum(p.bundleSource) !== p.bundleIntegrityDigest
-      )
-        throw conflict();
-      const manifest = ReusableRegistryCreateSchema.parse(p);
       const payload = {
         tenantId,
         actorId,
