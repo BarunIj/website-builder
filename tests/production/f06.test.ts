@@ -47,3 +47,69 @@ it("rejects client-injected outages and fabricated completion status without cha
     f.close();
   }
 });
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+it("compares real remote commits, preserves a safe ref on rollback and removes temporary worktrees", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "git-fixture-"));
+  const root = join(dir, "workspace");
+  const git = (...args: string[]) =>
+    execFileSync(
+      "git",
+      ["-c", "user.name=Test", "-c", "user.email=test@localhost", ...args],
+      { cwd: dir, encoding: "utf8" },
+    ).trim();
+  git("init", "-q", "-b", "main");
+  writeFileSync(join(dir, "site"), "before");
+  git("add", "site");
+  git("commit", "-qm", "Initial");
+  const first = git("rev-parse", "HEAD");
+  git("checkout", "-qb", "work");
+  writeFileSync(join(dir, "site"), "after");
+  git("commit", "-qam", "Changed");
+  const second = git("rev-parse", "HEAD");
+  git("clone", "-q", dir, root);
+  const f = await openFixture(
+    (db) => createF06Module(db, { root, tenant: "one", slug: input.repoSlug }),
+    ":memory:",
+  );
+  try {
+    for (const operation of ["pr_sync", "rollback"]) {
+      const { record } = await (
+        await f.call(
+          "POST",
+          "",
+          {
+            ...input,
+            operation,
+            targetCommitSha: second,
+            rollbackTargetSha: first,
+          },
+          f.owner,
+          { "idempotency-key": operation },
+        )
+      ).json();
+      const path = "/" + record.id + "/materialize";
+      expect(
+        (await f.call("POST", path, { expectedVersion: 1 }, f.peer)).status,
+      ).toBe(409);
+      const response = await f.call("POST", path, { expectedVersion: 1 });
+      expect(response.status).toBe(200);
+      const { local } = await response.json();
+      expect(git("-C", root, "rev-parse", local.safeRef)).toBe(second);
+      expect(git("-C", root, "show", local.commit + ":site")).toBe(
+        operation === "rollback" ? "before" : "after",
+      );
+      expect(local.ahead).toBeGreaterThan(0);
+      expect((await f.call("POST", path, { expectedVersion: 1 })).status).toBe(
+        409,
+      );
+    }
+    expect(git("-C", root, "worktree", "list").split("\n")).toHaveLength(1);
+    expect(git("rev-parse", "HEAD")).toBe(second);
+  } finally {
+    f.close();
+    rmSync(dir, { force: true, recursive: true });
+  }
+});

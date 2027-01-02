@@ -269,6 +269,19 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f06",
+    RowControls: ({ run, disabled, item }) =>
+      item.status === "planned" ? (
+        <button
+          disabled={disabled}
+          onClick={() =>
+            run("POST", "/" + item.id + "/materialize", item, {
+              expectedVersion: item.version,
+            })
+          }
+        >
+          Prepare Git branch
+        </button>
+      ) : null,
     code: "R36-F06",
     label: "Git Branching, PR Sync & Rollback",
     endpoint: "/api/v2/website_builder/git-branching-pr-sync-rollback",

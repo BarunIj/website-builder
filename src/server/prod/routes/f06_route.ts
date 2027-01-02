@@ -1,3 +1,6 @@
+import { admin } from "../feature_http";
+import { HttpError } from "../module_registry";
+import { materialize, type GitWorkspace } from "./f06_git";
 import { websiteBuilderCoreF06StateF06 as table } from "../../../db/prod_schema";
 import {
   DrizzleFeatureStateRepository,
@@ -13,7 +16,14 @@ import {
 } from "../../../../core/git/git_branching_pr_sync_rollback_schema";
 
 // Review ranked commits from a submitted change set. A plan does not update a remote branch.
-export function createF06Module(db: ProdDb): FeatureModule {
+export function createF06Module(
+  db: ProdDb,
+  config: GitWorkspace = {
+    root: process.env.BUILDER_GIT_ROOT,
+    tenant: process.env.BUILDER_GIT_TENANT,
+    slug: process.env.BUILDER_GIT_SLUG,
+  },
+): FeatureModule {
   const service = new GitBranchingPrSyncRollbackService(
     new DrizzleFeatureStateRepository(db, table),
     new DrizzleUsageLedgerRepository(db),
@@ -35,10 +45,68 @@ export function createF06Module(db: ProdDb): FeatureModule {
       return {
         id: row.id,
         version: row.version,
-        status: row.status === "degraded_fallback" ? row.status : "planned",
+        status:
+          row.status === "materialized" || row.status === "degraded_fallback"
+            ? row.status
+            : "planned",
         payload: JSON.parse(row.payloadJson),
       };
     },
   });
-  return mounted;
+  return {
+    ...mounted,
+    async handle(req) {
+      const match = /^\/([\w-]{1,128})\/materialize$/.exec(req.path);
+      if (!match || req.method !== "POST") return mounted.handle(req);
+      admin(req.principal);
+      if (req.url.search)
+        throw new HttpError(400, "INVALID_QUERY", "Unexpected query");
+      const { expectedVersion } = GitBranchPrSyncPatchSchema.pick({
+        expectedVersion: true,
+      })
+        .strict()
+        .parse(req.body);
+      const repo = new DrizzleFeatureStateRepository(db, table);
+      const { tenantId, actorId } = req.principal,
+        id = match[1];
+      const current = () => {
+        const row = repo.findById(tenantId, id);
+        if (!row || row.version !== expectedVersion)
+          throw new HttpError(409, "STALE", "Refresh this plan");
+        return row;
+      };
+      const payload = JSON.parse(current().payloadJson);
+      if (payload.local) return { status: 200, body: { local: payload.local } };
+      const started = Date.now();
+      const local = await materialize(
+        config,
+        tenantId,
+        id,
+        payload.repoSlug,
+        payload.plan,
+        req.signal,
+      );
+      return db.transaction(() => {
+        current();
+        const result = repo.updateWithOptimisticLock({
+          tenantId,
+          id,
+          expectedVersion,
+          status: "materialized",
+          payload: { ...payload, local, actorId },
+        });
+        if (!result) throw new HttpError(409, "STALE", "Refresh this plan");
+        new DrizzleUsageLedgerRepository(db).record({
+          tenantId,
+          actorId,
+          featureId: "R36-F06",
+          operation: "materialize",
+          units: 1,
+          latencyMs: Date.now() - started,
+          statusCode: 200,
+        });
+        return { status: 200, body: { version: result.version, local } };
+      });
+    },
+  };
 }
