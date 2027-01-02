@@ -70,7 +70,7 @@ describe("R36-F17 Postgres/Object-Store Partitioning & Backup", () => {
     expect(ddl).toContain(`MODULUS 16, REMAINDER ${shardA}`);
   });
 
-  it("creates verified backup snapshot and detects SHA-256 manifest tampering", () => {
+  it("labels estimates as planned and detects SHA-256 manifest tampering", () => {
     const { service } = makeService();
     const res = service.create({
       tenantId: "tenant-1",
@@ -91,6 +91,8 @@ describe("R36-F17 Postgres/Object-Store Partitioning & Backup", () => {
     expect(res.degraded).toBe(false);
     expect(res.deduplicated).toBe(false);
     expect(res.snapshot).not.toBeNull();
+    expect(res.snapshot?.status).toBe("planned");
+    expect(res.row.status).toBe("planned");
     expect(res.snapshot?.manifestSha256).toMatch(/^[a-f0-9]{64}$/);
     expect(res.event.type).toBe(
       "com.atelier.r36.postgres_object_store_partitioning_backup.v1",

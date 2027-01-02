@@ -579,6 +579,32 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   },
   {
     key: "f17",
+    canUpdate: (item) => item.status === "planned",
+    RowControls: ({ run, disabled, item }) => {
+      if (item.status === "restored")
+        return (
+          <span>
+            Recovery verified. Open Inspect for the restored table and digest.
+          </span>
+        );
+      if (item.status !== "planned" && item.status !== "verified") return null;
+      const recovering = item.status === "verified";
+      return (
+        <button
+          disabled={disabled}
+          onClick={() =>
+            run(
+              "POST",
+              "/" + item.id + (recovering ? "/restore" : "/backup"),
+              item,
+              { expectedVersion: item.version },
+            )
+          }
+        >
+          {recovering ? "Restore to isolated table" : "Back up partition"}
+        </button>
+      );
+    },
     code: "R36-F17",
     label: "Postgres/Object-Store Partitioning & Backup",
     endpoint:
@@ -589,9 +615,6 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
       rangeGranularity: "monthly",
       timestampIso: "2026-12-19T12:00:00.000Z",
       retentionDays: 90,
-      objectStoreBucket: "s3://wb-prod-backups",
-      rowCountEstimate: 25000,
-      sizeBytesEstimate: 2048000,
     }),
   },
   {

@@ -130,12 +130,13 @@ export class PostgresObjectStorePartitioningBackupService {
         manifestSha256: built.manifestSha256,
         rowCount: parsed.rowCountEstimate,
         sizeBytes: parsed.sizeBytesEstimate,
-        status: manifestVerified ? "verified" : "degraded_fallback",
+        // The compatibility planner verifies metadata only. A verified backup requires object read-back.
+        status: manifestVerified ? "planned" : "degraded_fallback",
       });
       this.breaker.recordSuccess(params.tenantId);
     }
 
-    const status = isDegraded ? "degraded_fallback" : "active";
+    const status = isDegraded ? "degraded_fallback" : "planned";
     const payload = {
       featureId: FEATURE_ID_F17,
       contract: F17_CONTRACT,

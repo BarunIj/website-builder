@@ -21,6 +21,7 @@ export interface FeatureControls {
     ActionProps & { item: Item; watchUrl: string; apiKey: string }
   >;
   deleteLabel?: string;
+  canUpdate?: (item: Item) => boolean;
 }
 interface Props {
   feature: FeatureControls & {
@@ -219,7 +220,7 @@ export function FeaturePanel({ feature, base, send, initialKey }: Props) {
       )}
       {result && <pre aria-label="Last result">{result}</pre>}
       {!pending && !error && items.length === 0 && <p>No records loaded.</p>}
-      {items.length > 0 && (
+      {items.some((item) => feature.canUpdate?.(item) ?? true) && (
         <label>
           Update fields (JSON)
           <textarea
@@ -240,12 +241,14 @@ export function FeaturePanel({ feature, base, send, initialKey }: Props) {
             <summary>Inspect {item.id}</summary>
             <pre>{JSON.stringify(item.payload, null, 2)}</pre>
           </details>
-          <button
-            disabled={disabled}
-            onClick={() => run("PATCH", "/" + item.id, item)}
-          >
-            Update
-          </button>
+          {(feature.canUpdate?.(item) ?? true) && (
+            <button
+              disabled={disabled}
+              onClick={() => run("PATCH", "/" + item.id, item)}
+            >
+              Update
+            </button>
+          )}
           <button
             disabled={disabled}
             onClick={() => run("DELETE", "/" + item.id, item)}
