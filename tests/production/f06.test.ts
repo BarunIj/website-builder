@@ -70,8 +70,34 @@ it("compares real remote commits, preserves a safe ref on rollback and removes t
   git("commit", "-qam", "Changed");
   const second = git("rev-parse", "HEAD");
   git("clone", "-q", dir, root);
+  let change: object | undefined,
+    creates = 0;
   const f = await openFixture(
-    (db) => createF06Module(db, { root, tenant: "one", slug: input.repoSlug }),
+    (db) =>
+      createF06Module(db, {
+        root,
+        tenant: "one",
+        slug: input.repoSlug,
+        token: "test-token",
+        authorizedLocalOrigin: dir,
+        send: async (url, init) => {
+          expect(
+            url.startsWith(
+              "https://api.github.com/repos/example/project/pulls",
+            ),
+          ).toBe(true);
+          if (init.method === "GET")
+            return Response.json(change ? [change] : []);
+          const { head, base } = JSON.parse(String(init.body));
+          creates++;
+          change = {
+            number: 13,
+            head: { ref: head, sha: git("rev-parse", "refs/heads/" + head) },
+            base: { ref: base, sha: first },
+          };
+          return new Response(null, { status: 503 });
+        },
+      }),
     ":memory:",
   );
   try {
@@ -102,6 +128,19 @@ it("compares real remote commits, preserves a safe ref on rollback and removes t
         operation === "rollback" ? "before" : "after",
       );
       expect(local.ahead).toBeGreaterThan(0);
+      if (operation === "pr_sync") {
+        const publish = () =>
+          f.call("POST", "/" + record.id + "/publish", { expectedVersion: 2 });
+        expect((await publish()).status).toBe(502);
+        expect(git("rev-parse", "refs/heads/" + local.branch)).toBe(
+          local.commit,
+        );
+        const retry = await publish();
+        expect(retry.status).toBe(200);
+        expect((await retry.json()).pull.number).toBe(13);
+        expect(creates).toBe(1);
+        expect(git("rev-parse", "main")).toBe(first);
+      }
       expect((await f.call("POST", path, { expectedVersion: 1 })).status).toBe(
         409,
       );

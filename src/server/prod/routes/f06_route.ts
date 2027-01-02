@@ -1,6 +1,6 @@
 import { admin } from "../feature_http";
 import { HttpError } from "../module_registry";
-import { materialize, type GitWorkspace } from "./f06_git";
+import { publishPrepared, materialize, type GitWorkspace } from "./f06_git";
 import { websiteBuilderCoreF06StateF06 as table } from "../../../db/prod_schema";
 import {
   DrizzleFeatureStateRepository,
@@ -22,6 +22,7 @@ export function createF06Module(
     root: process.env.BUILDER_GIT_ROOT,
     tenant: process.env.BUILDER_GIT_TENANT,
     slug: process.env.BUILDER_GIT_SLUG,
+    token: process.env.BUILDER_GITHUB_TOKEN,
   },
 ): FeatureModule {
   const service = new GitBranchingPrSyncRollbackService(
@@ -46,7 +47,9 @@ export function createF06Module(
         id: row.id,
         version: row.version,
         status:
-          row.status === "materialized" || row.status === "degraded_fallback"
+          row.status === "published" ||
+          row.status === "materialized" ||
+          row.status === "degraded_fallback"
             ? row.status
             : "planned",
         payload: JSON.parse(row.payloadJson),
@@ -56,7 +59,7 @@ export function createF06Module(
   return {
     ...mounted,
     async handle(req) {
-      const match = /^\/([\w-]{1,128})\/materialize$/.exec(req.path);
+      const match = /^\/([\w-]{1,128})\/(materialize|publish)$/.exec(req.path);
       if (!match || req.method !== "POST") return mounted.handle(req);
       admin(req.principal);
       if (req.url.search)
@@ -76,6 +79,36 @@ export function createF06Module(
         return row;
       };
       const payload = JSON.parse(current().payloadJson);
+      if (match[2] === "publish") {
+        if (!payload.local)
+          throw new HttpError(
+            409,
+            "NOT_READY",
+            "Prepare a branch before publishing",
+          );
+        if (payload.pull) return { status: 200, body: { pull: payload.pull } };
+        const pull = await publishPrepared(
+          config,
+          tenantId,
+          id,
+          payload.repoSlug,
+          payload.plan,
+          payload.local,
+          req.signal,
+        );
+        return db.transaction(() => {
+          current();
+          const saved = repo.updateWithOptimisticLock({
+            tenantId,
+            id,
+            expectedVersion,
+            status: "published",
+            payload: { ...payload, pull, publishedBy: actorId },
+          });
+          if (!saved) throw new HttpError(409, "STALE", "Refresh this plan");
+          return { status: 200, body: { pull, version: saved.version } };
+        });
+      }
       if (payload.local) return { status: 200, body: { local: payload.local } };
       const started = Date.now();
       const local = await materialize(

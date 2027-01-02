@@ -12,6 +12,9 @@ export interface GitWorkspace {
   root?: string;
   tenant?: string;
   slug?: string;
+  token?: string;
+  send?: (url: string, init: RequestInit) => Promise<Response>;
+  authorizedLocalOrigin?: string;
 }
 export async function materialize(
   config: GitWorkspace,
@@ -203,5 +206,148 @@ export async function materialize(
         { cwd: root, timeout: 5000 },
       ).catch(() => undefined);
     await rm(parent, { recursive: true, force: true });
+  }
+}
+
+interface PreparedBranch {
+  branch: string;
+  commit: string;
+  base: string;
+  previous: string;
+}
+export async function publishPrepared(
+  config: GitWorkspace,
+  tenant: string,
+  id: string,
+  slug: string,
+  plan: GitSyncPlanResult,
+  local: PreparedBranch,
+  signal?: AbortSignal,
+) {
+  const { root, token } = config;
+  const key = sha256Checksum([tenant, slug, id]);
+  if (
+    !root ||
+    !isAbsolute(root) ||
+    !token?.trim() ||
+    tenant !== config.tenant ||
+    slug !== config.slug ||
+    !/^[-a-z0-9_]+\/[a-z0-9_.-]+$/i.test(slug) ||
+    local.branch !== "builder/" + key + "/" + plan.headBranch ||
+    !/^[a-f0-9]{40}$/.test(local.commit)
+  )
+    throw new HttpError(503, "UNCONFIGURED", "Check repository credentials");
+  const run = async (...args: string[]) =>
+    (
+      await execute(
+        "git",
+        [
+          "-c",
+          "core.hooksPath=/dev/null",
+          "-c",
+          "push.followTags=false",
+          ...args,
+        ],
+        {
+          cwd: root,
+          timeout: 15000,
+          signal,
+          env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+        },
+      )
+    ).stdout.trim();
+  const stale = () =>
+    new HttpError(409, "STALE_BRANCH", "Review the new remote revision");
+  try {
+    const remote = (
+      await run("remote", "get-url", "--push", "--all", "origin")
+    ).split("\n");
+    if (
+      remote.length !== 1 ||
+      ![
+        "https://github.com/" + slug + ".git",
+        "https://github.com/" + slug,
+        "git@github.com:" + slug + ".git",
+        config.send &&
+        config.authorizedLocalOrigin &&
+        isAbsolute(config.authorizedLocalOrigin)
+          ? config.authorizedLocalOrigin
+          : undefined,
+      ].includes(remote[0])
+    )
+      throw stale();
+    const ref = "refs/heads/" + local.branch;
+    await run("check-ref-format", ref);
+    if ((await run("rev-parse", "--verify", ref)) !== local.commit)
+      throw stale();
+    const tip = async (name: string) =>
+      (
+        await run("ls-remote", "--heads", remote[0], "refs/heads/" + name)
+      ).split("\t")[0];
+    if (
+      (await tip(plan.baseBranch)) !== local.base ||
+      (plan.operation !== "branch_create" &&
+        (await tip(plan.headBranch)) !== local.previous)
+    )
+      throw stale();
+    const previous = await tip(local.branch);
+    if (previous && previous !== local.commit) throw stale();
+    if (!previous) await run("push", remote[0], local.commit + ":" + ref);
+    if ((await tip(local.branch)) !== local.commit) throw stale();
+    const api = "https://api.github.com/repos/" + slug + "/pulls";
+    const send = config.send ?? fetch;
+    const request = async (path: string, body?: object) => {
+      const response = await send(api + path, {
+        method: body ? "POST" : "GET",
+        redirect: "error",
+        headers: {
+          authorization: "Bearer " + token,
+          "content-type": "application/json",
+          accept: "application/vnd.github+json",
+        },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!response.ok) throw Error();
+      return response.json();
+    };
+    const matches = await request(
+      "?" +
+        new URLSearchParams({
+          state: "open",
+          head: slug.split("/")[0] + ":" + local.branch,
+          base: plan.baseBranch,
+        }),
+    );
+    if (!Array.isArray(matches) || matches.length > 1) throw stale();
+    const pull =
+      matches[0] ??
+      (await request("", {
+        title: "Review " + plan.headBranch,
+        head: local.branch,
+        base: plan.baseBranch,
+        body: "Prepared from verified revision " + local.commit,
+      }));
+    if (
+      pull?.head?.sha !== local.commit ||
+      pull.head.ref !== local.branch ||
+      pull.base?.ref !== plan.baseBranch ||
+      pull.base.sha !== local.base ||
+      !Number.isSafeInteger(pull.number) ||
+      pull.number < 1
+    )
+      throw stale();
+    return {
+      number: pull.number,
+      url: "https://github.com/" + slug + "/pull/" + pull.number,
+      commit: local.commit,
+    };
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    throw new HttpError(
+      502,
+      "PUBLISH_UNCONFIRMED",
+      "Retry to reconcile the branch and pull request",
+    );
   }
 }

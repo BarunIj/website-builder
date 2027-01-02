@@ -270,7 +270,18 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   {
     key: "f06",
     RowControls: ({ run, disabled, item }) =>
-      item.status === "planned" ? (
+      item.status === "materialized" ? (
+        <button
+          disabled={disabled}
+          onClick={() =>
+            run("POST", "/" + item.id + "/publish", item, {
+              expectedVersion: item.version,
+            })
+          }
+        >
+          Publish branch and open PR
+        </button>
+      ) : item.status === "planned" ? (
         <button
           disabled={disabled}
           onClick={() =>
