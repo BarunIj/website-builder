@@ -81,6 +81,7 @@ export class FrozenOpenApiGrpcSdkService {
         freezeSha256: bundle?.freezeSha256 ?? null,
         endpointCount: params.input.endpoints.length,
         targetLanguages: params.input.targetLanguages,
+        openApiSpec: bundle?.openApiSpec ?? null,
         artifacts: bundle?.artifacts ?? {},
         createdBy: params.actorId,
       },

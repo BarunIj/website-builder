@@ -1,3 +1,4 @@
+import type { ApiEndpointSpec } from "./frozen_v1_0_openapi_grpc_typed_client_sdks_schema";
 import { beforeEach, describe, expect, it } from "vitest";
 import { websiteBuilderApiKeyGrantsF16 } from "../../src/db/prod_schema";
 import {
@@ -23,7 +24,7 @@ describe("R36-F16 Frozen v1.0 OpenAPI/gRPC & Typed Client SDKs (100% Production 
     service = new FrozenOpenApiGrpcSdkService(repo, ledger);
   });
 
-  const sampleEndpoints = [
+  const sampleEndpoints: ApiEndpointSpec[] = [
     {
       operationId: "listProjects",
       method: "GET" as const,

@@ -95,7 +95,8 @@ export function buildOpenApi31Spec(params: {
     paths[ep.path][methodLower] = {
       operationId: ep.operationId,
       summary: ep.summary,
-      security: [{ ApiKeyAuth: ep.requiredScopes }],
+      security: [{ ApiKeyAuth: [] }],
+      "x-required-scopes": ep.requiredScopes,
       ...(Object.keys(reqProps).length > 0
         ? {
             requestBody: {
@@ -126,6 +127,11 @@ export function buildOpenApi31Spec(params: {
     info: {
       title: `${params.serviceName} Frozen API`,
       version: params.contractVersion,
+    },
+    components: {
+      securitySchemes: {
+        ApiKeyAuth: { type: "apiKey", in: "header", name: "x-api-key" },
+      },
     },
     paths,
   };
@@ -220,7 +226,9 @@ export function generateTypedClientSource(params: {
       `      method: "${ep.method}",`,
       '      headers: { "Content-Type": "application/json", "x-api-key": this.apiKey },',
       ...(reqShape ? ["      body: JSON.stringify(input),"] : []),
+      '      redirect: "error",',
       "    });",
+      '    if (!res.ok) throw new Error("HTTP " + res.status);',
       `    return (await res.json()) as { ${resShape || "ok: boolean"} };`,
       "  }",
     );
