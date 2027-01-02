@@ -163,3 +163,72 @@ it("reconciles a signed delayed callback once without resending or accepting ano
     f.close();
   }
 });
+
+it("only restores the provider-signed previous revision after an unhealthy deployment", async () => {
+  const secret = "k".repeat(48);
+  let attempts = 0;
+  const f = await openFixture(
+    (db) =>
+      createF07Module(
+        db,
+        { url: "https://edge.example/send", token: "private", secret },
+        async (_, init) => {
+          const {
+            tenantId,
+            deploymentId,
+            deploymentDigest,
+            action,
+            restoreRevision,
+          } = JSON.parse(String(init.body));
+          const base = { tenantId, deploymentId, deploymentDigest };
+          if (action === "rollback") {
+            expect(restoreRevision).toBe("rev-good");
+            expect(
+              (init.headers as Record<string, string>)["idempotency-key"],
+            ).toBe("one-" + deploymentId + "-rollback");
+            attempts++;
+          }
+          const raw = JSON.stringify(
+            action === "rollback"
+              ? {
+                  ...base,
+                  status: "rolled_back",
+                  restoreRevision: attempts === 1 ? "other" : "rev-good",
+                  deploymentUrl: "https://site.example/restored",
+                }
+              : { ...base, status: "unhealthy", restoreRevision: "rev-good" },
+          );
+          return new Response(raw, {
+            headers: { "x-signature-sha256": hmacSha256Hex(raw, secret) },
+          });
+        },
+      ),
+    ":memory:",
+  );
+  try {
+    const { record } = await (await f.call("POST", "", input)).json();
+    const path = "/" + record.id;
+    const restore = (token = f.owner, v = 2) =>
+      f.call("POST", path + "/rollback", { expectedVersion: v }, token);
+    expect((await restore(f.owner, 1)).status).toBe(409);
+    expect(
+      (await f.call("POST", path + "/dispatch", { expectedVersion: 1 })).status,
+    ).toBe(200);
+    expect((await restore(f.viewer)).status).toBe(403);
+    expect((await restore(f.peer)).status).toBe(409);
+    expect((await restore()).status).toBe(502);
+    expect((await (await f.call("GET", path)).json()).record.status).toBe(
+      "unhealthy",
+    );
+    expect((await restore()).status).toBe(200);
+    expect((await restore(f.owner, 3)).status).toBe(409);
+    expect(attempts).toBe(2);
+    expect((await (await f.call("GET", path)).json()).record).toMatchObject({
+      version: 3,
+      status: "rolled_back",
+      payload: { deploymentUrl: "https://site.example/restored" },
+    });
+  } finally {
+    f.close();
+  }
+});

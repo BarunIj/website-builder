@@ -80,7 +80,7 @@ export function createF07Module(
           region,
           artifactDigest,
           deploymentDigest,
-          ...(row.status === "deployed"
+          ...(row.status === "deployed" || row.status === "rolled_back"
             ? {
                 deploymentUrl: JSON.parse(row.payloadJson).receipt
                   ?.deploymentUrl,
@@ -93,7 +93,7 @@ export function createF07Module(
   return {
     ...mounted,
     async handle(request) {
-      const route = /^\/([\w-]{1,128})\/(dispatch|callback)$/.exec(
+      const route = /^\/([\w-]{1,128})\/(dispatch|callback|rollback)$/.exec(
         request.path,
       );
       if (!route || request.method !== "POST") return mounted.handle(request);
@@ -101,6 +101,7 @@ export function createF07Module(
       if (request.url.search)
         throw new HttpError(400, "INVALID_QUERY", "No query expected");
       const callback = route[2] === "callback";
+      const rollback = route[2] === "rollback";
       const version = z.number().int().positive();
       const data = callback
         ? z
@@ -137,6 +138,13 @@ export function createF07Module(
         secret === token
       )
         throw new HttpError(503, "UNCONFIGURED", "Provider is unavailable");
+      if (
+        rollback &&
+        (row.status !== "unhealthy" ||
+          p.receipt?.status !== "unhealthy" ||
+          !p.receipt?.restoreRevision)
+      )
+        throw conflict();
       const job = db
         .select()
         .from(queue)
@@ -149,14 +157,19 @@ export function createF07Module(
         )
         .get();
       if (
-        !job ||
         p.degraded ||
-        JSON.parse(job.payloadJson).deploymentDigest !== p.deploymentDigest
+        (!rollback &&
+          (!job ||
+            JSON.parse(job.payloadJson).deploymentDigest !==
+              p.deploymentDigest))
       )
         throw conflict();
       const payload = {
         tenantId,
         deploymentId: id,
+        ...(rollback
+          ? { action: "rollback", restoreRevision: p.receipt.restoreRevision }
+          : {}),
         projectId: p.projectId,
         targetProvider: p.targetProvider,
         region: p.region,
@@ -180,7 +193,7 @@ export function createF07Module(
           raw = data.receipt;
           signature = header;
         } else {
-          if (row.status !== "queued") throw conflict();
+          if (!rollback && row.status !== "queued") throw conflict();
           const response = await send(url, {
             method: "POST",
             redirect: "error",
@@ -188,12 +201,14 @@ export function createF07Module(
             headers: {
               "content-type": "application/json",
               authorization: "Bearer " + token,
-              "idempotency-key": tenantId + "-" + id,
+              "idempotency-key":
+                tenantId + "-" + id + (rollback ? "-rollback" : ""),
             },
             body: JSON.stringify(payload),
           });
           if (response.status === 202) {
             await response.body?.cancel();
+            if (rollback) throw new Error("Rollback requires confirmation");
             return db.transaction(() => {
               read();
               const updated = repo.updateWithOptimisticLock({
@@ -232,27 +247,57 @@ export function createF07Module(
           signature = response.headers.get("x-signature-sha256") ?? "";
         }
         if (!verifyWebhookSignature(raw, signature, secret)) throw new Error();
-        const receipt = z
-          .object({
-            tenantId: z.literal(tenantId),
-            deploymentId: z.literal(id),
-            deploymentDigest: z.literal(String(p.deploymentDigest)),
-            status: z.literal("deployed"),
-            deploymentUrl: z
-              .string()
-              .url()
-              .startsWith("https://")
-              .refine((value) => {
-                const u = new URL(value);
-                return !u.username && !u.password;
-              }),
-          })
-          .strict()
-          .parse(JSON.parse(raw));
+        const identity = {
+          tenantId: z.literal(tenantId),
+          deploymentId: z.literal(id),
+          deploymentDigest: z.literal(String(p.deploymentDigest)),
+        };
+        const deploymentUrl = z
+          .string()
+          .url()
+          .startsWith("https://")
+          .refine((value) => {
+            const u = new URL(value);
+            return !u.username && !u.password;
+          });
+        const rawReceipt: unknown = JSON.parse(raw);
+        const receipt = rollback
+          ? z
+              .object({
+                ...identity,
+                status: z.literal("rolled_back"),
+                restoreRevision: z.literal(String(p.receipt.restoreRevision)),
+                deploymentUrl,
+              })
+              .strict()
+              .parse(rawReceipt)
+          : z
+              .discriminatedUnion("status", [
+                z
+                  .object({
+                    ...identity,
+                    status: z.literal("deployed"),
+                    deploymentUrl,
+                  })
+                  .strict(),
+                z
+                  .object({
+                    ...identity,
+                    status: z.literal("unhealthy"),
+                    restoreRevision: z
+                      .string()
+                      .regex(/^[a-zA-Z0-9._:-]{1,128}$/),
+                  })
+                  .strict(),
+              ])
+              .parse(rawReceipt);
         return db.transaction(() => {
           read();
           const current = new DrizzleDurableQueueRepository(db);
-          if (current.findById(tenantId, job.id)?.status !== "pending")
+          if (
+            !rollback &&
+            (!job || current.findById(tenantId, job.id)?.status !== "pending")
+          )
             throw conflict();
           const updated = repo.updateWithOptimisticLock({
             tenantId,
@@ -261,13 +306,22 @@ export function createF07Module(
             status: receipt.status,
             payload: {
               ...p,
-              deploymentUrl: receipt.deploymentUrl,
+              ...("deploymentUrl" in receipt
+                ? { deploymentUrl: receipt.deploymentUrl }
+                : {}),
+              ...(rollback
+                ? { failedReceipt: p.receipt, rolledBackBy: actorId }
+                : {}),
               dispatchedBy: p.dispatchedBy ?? actorId,
               confirmedBy: actorId,
               receipt,
             },
           });
-          if (!updated || !current.ack(tenantId, job.id)) throw conflict();
+          if (
+            !updated ||
+            (!rollback && (!job || !current.ack(tenantId, job.id)))
+          )
+            throw conflict();
           return { status: 200, body: { receipt, version: updated.version } };
         });
       } catch (error) {

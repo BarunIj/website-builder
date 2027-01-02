@@ -317,7 +317,18 @@ export const BATCH1_ENDPOINTS: readonly FeatureEndpointMeta[] = [
   {
     key: "f07",
     RowControls: ({ run, disabled, item }) =>
-      item.status !== "queued" ? null : (
+      item.status === "unhealthy" ? (
+        <button
+          disabled={disabled}
+          onClick={() =>
+            run("POST", "/" + item.id + "/rollback", item, {
+              expectedVersion: item.version,
+            })
+          }
+        >
+          Restore previous deployment
+        </button>
+      ) : item.status !== "queued" ? null : (
         <button
           disabled={disabled}
           onClick={() =>
