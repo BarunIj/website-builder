@@ -126,7 +126,10 @@ try {
     };
     await scenario?.beforeUpdate?.(context);
     await row.getByRole("button", { name: "Update" }).click();
-    await expect(row.getByText(/v2/)).toBeVisible();
+    // Match only the revision heading, even when a generated payload also contains v2.
+    await expect(
+      row.getByRole("heading", { level: 2, name: /· v2$/ }),
+    ).toBeVisible();
     await scenario?.afterUpdate?.(context);
     await row.getByRole("button", { name: /Delete|Revoke/ }).click();
     await expect(row).toHaveCount(0);
