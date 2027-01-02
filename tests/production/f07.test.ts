@@ -98,3 +98,68 @@ it("keeps a failed delivery pending, binds the signed receipt and prevents repla
     f.close();
   }
 });
+
+it("reconciles a signed delayed callback once without resending or accepting another deployment", async () => {
+  const secret = "s".repeat(48);
+  let sends = 0;
+  const f = await openFixture(
+    (db) =>
+      createF07Module(
+        db,
+        { url: "https://edge.example/submit", token: "server", secret },
+        async () => {
+          sends++;
+          return new Response(null, { status: 202 });
+        },
+      ),
+    ":memory:",
+  );
+  try {
+    const { record } = await (await f.call("POST", "", input)).json();
+    const path = "/" + record.id;
+    expect(
+      (await f.call("POST", path + "/dispatch", { expectedVersion: 1 })).status,
+    ).toBe(202);
+    expect(
+      (await f.call("POST", path + "/dispatch", { expectedVersion: 2 })).status,
+    ).toBe(409);
+    const data = {
+      tenantId: "one",
+      deploymentId: record.id,
+      deploymentDigest: record.payload.deploymentDigest,
+      status: "deployed",
+      deploymentUrl: "https://site.example/live",
+    };
+    const raw = JSON.stringify(data);
+    const callback = (
+      receipt = raw,
+      token = f.owner,
+      signature = hmacSha256Hex(receipt, secret),
+    ) =>
+      f.call(
+        "POST",
+        path + "/callback",
+        { expectedVersion: 2, receipt },
+        token,
+        { "x-signature-sha256": signature },
+      );
+    expect((await callback(raw, f.viewer)).status).toBe(403);
+    expect((await callback(raw, f.peer)).status).toBe(409);
+    expect((await callback(raw, f.owner, "bad")).status).toBe(403);
+    expect(
+      (await callback(JSON.stringify({ ...data, deploymentId: "other" })))
+        .status,
+    ).toBe(502);
+    const responses = await Promise.all([callback(), callback()]);
+    expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(sends).toBe(1);
+    const saved = await (await f.call("GET", path)).json();
+    expect(saved.record).toMatchObject({
+      status: "deployed",
+      version: 3,
+      payload: { deploymentUrl: data.deploymentUrl },
+    });
+  } finally {
+    f.close();
+  }
+});

@@ -80,6 +80,12 @@ export function createF07Module(
           region,
           artifactDigest,
           deploymentDigest,
+          ...(row.status === "deployed"
+            ? {
+                deploymentUrl: JSON.parse(row.payloadJson).receipt
+                  ?.deploymentUrl,
+              }
+            : {}),
         },
       };
     },
@@ -87,15 +93,25 @@ export function createF07Module(
   return {
     ...mounted,
     async handle(request) {
-      const route = /^\/([\w-]{1,128})\/dispatch$/.exec(request.path);
+      const route = /^\/([\w-]{1,128})\/(dispatch|callback)$/.exec(
+        request.path,
+      );
       if (!route || request.method !== "POST") return mounted.handle(request);
       admin(request.principal);
       if (request.url.search)
         throw new HttpError(400, "INVALID_QUERY", "No query expected");
-      const { expectedVersion } = z
-        .object({ expectedVersion: z.number().int().positive() })
-        .strict()
-        .parse(request.body);
+      const callback = route[2] === "callback";
+      const version = z.number().int().positive();
+      const data = callback
+        ? z
+            .object({
+              expectedVersion: version,
+              receipt: z.string().min(1).max(65536),
+            })
+            .strict()
+            .parse(request.body)
+        : z.object({ expectedVersion: version }).strict().parse(request.body);
+      const { expectedVersion } = data;
       const { tenantId, actorId } = request.principal,
         id = route[1];
       const repo = new DrizzleFeatureStateRepository(db, table);
@@ -148,47 +164,88 @@ export function createF07Module(
         deploymentDigest: p.deploymentDigest,
       };
       try {
-        const response = await send(url, {
-          method: "POST",
-          redirect: "error",
-          signal: AbortSignal.timeout(10000),
-          headers: {
-            "content-type": "application/json",
-            authorization: "Bearer " + token,
-            "idempotency-key": tenantId + "-" + id,
-          },
-          body: JSON.stringify(payload),
-        });
-        if (!response.ok || !response.body) throw new Error();
-        const parts: Uint8Array[] = [];
-        let size = 0;
-        const reader = response.body.getReader();
-        for (;;) {
-          const chunk = await reader.read();
-          if (chunk.done) break;
-          size += chunk.value.length;
-          if (size > 65536) {
-            await reader.cancel();
-            throw new Error();
-          }
-          parts.push(chunk.value);
-        }
-        const raw = Buffer.concat(parts).toString("utf8");
-        if (
-          !verifyWebhookSignature(
-            raw,
-            response.headers.get("x-signature-sha256") ?? "",
-            secret,
+        let raw: string, signature: string;
+        if ("receipt" in data) {
+          const header = request.headers["x-signature-sha256"];
+          if (
+            row.status !== "submitted" ||
+            typeof header !== "string" ||
+            !verifyWebhookSignature(data.receipt, header, secret)
           )
-        )
-          throw new Error();
+            throw new HttpError(
+              403,
+              "INVALID_CALLBACK",
+              "Invalid deployment callback",
+            );
+          raw = data.receipt;
+          signature = header;
+        } else {
+          if (row.status !== "queued") throw conflict();
+          const response = await send(url, {
+            method: "POST",
+            redirect: "error",
+            signal: AbortSignal.timeout(10000),
+            headers: {
+              "content-type": "application/json",
+              authorization: "Bearer " + token,
+              "idempotency-key": tenantId + "-" + id,
+            },
+            body: JSON.stringify(payload),
+          });
+          if (response.status === 202) {
+            await response.body?.cancel();
+            return db.transaction(() => {
+              read();
+              const updated = repo.updateWithOptimisticLock({
+                tenantId,
+                id,
+                expectedVersion,
+                status: "submitted",
+                payload: { ...p, dispatchedBy: actorId },
+              });
+              if (!updated) throw conflict();
+              return {
+                status: 202,
+                body: {
+                  deploymentId: id,
+                  status: "submitted",
+                  version: updated.version,
+                },
+              };
+            });
+          }
+          if (!response.ok || !response.body) throw new Error();
+          const parts: Uint8Array[] = [];
+          let size = 0;
+          const reader = response.body.getReader();
+          for (;;) {
+            const chunk = await reader.read();
+            if (chunk.done) break;
+            size += chunk.value.length;
+            if (size > 65536) {
+              await reader.cancel();
+              throw new Error();
+            }
+            parts.push(chunk.value);
+          }
+          raw = Buffer.concat(parts).toString("utf8");
+          signature = response.headers.get("x-signature-sha256") ?? "";
+        }
+        if (!verifyWebhookSignature(raw, signature, secret)) throw new Error();
         const receipt = z
           .object({
             tenantId: z.literal(tenantId),
             deploymentId: z.literal(id),
             deploymentDigest: z.literal(String(p.deploymentDigest)),
             status: z.literal("deployed"),
-            deploymentUrl: z.string().url().startsWith("https://"),
+            deploymentUrl: z
+              .string()
+              .url()
+              .startsWith("https://")
+              .refine((value) => {
+                const u = new URL(value);
+                return !u.username && !u.password;
+              }),
           })
           .strict()
           .parse(JSON.parse(raw));
@@ -205,7 +262,8 @@ export function createF07Module(
             payload: {
               ...p,
               deploymentUrl: receipt.deploymentUrl,
-              dispatchedBy: actorId,
+              dispatchedBy: p.dispatchedBy ?? actorId,
+              confirmedBy: actorId,
               receipt,
             },
           });
