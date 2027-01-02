@@ -16,6 +16,10 @@ import { SdkScopeGrantError } from "../../../../sdk/v1/frozen_v1_0_openapi_grpc_
 
 const definition = SdkContractCreateSchema.omit({ simulateDegraded: true })
   .extend({
+    contractVersion: z
+      .string()
+      .regex(/^v1\.0\.(?:0|[1-9]\d{0,8})$/)
+      .default("v1.0.0"),
     targetLanguages: z
       .array(z.enum(["typescript", "grpc_proto3"]))
       .min(1)
